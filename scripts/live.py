@@ -5,7 +5,7 @@
     # WebRTC: спершу запустити MediaMTX, потім відкрити http://<host>:8889/edge
     .venv/bin/python scripts/live.py --backend ncnn --model weights/yolo26n_visdrone_ncnn_model --out rtsp
 
-За замовчуванням джерело - послідовність VisDrone, що програється з частотою 30 к/с, як камера; --source 0 - камера.
+За замовчуванням джерело - послідовність VisDrone, що програється з частотою 30 к/с, як камера, а --source 0 - камера.
 Після --seconds секунд пише results/live_<tag>.json: к/с, частку викинутих кадрів, затримку від захоплення кадру до
 відправки і час кожної стадії.
 """

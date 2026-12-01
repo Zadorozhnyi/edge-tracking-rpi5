@@ -1,8 +1,10 @@
-# Raspberry Pi 5 (aarch64, Raspberry Pi OS 13 trixie, Python 3.13). Ті самі версії, що на ноутбуці,
-# але колеса з PyPI під aarch64 (torch там лише для CPU, без суфікса +cpu).
-#   python3 -m venv .venv && .venv/bin/pip install -r requirements-rpi.txt
-torch==2.14.1
-torchvision==0.29.2
+# Raspberry Pi 5 (aarch64, Raspberry Pi OS 13 trixie, Python 3.13). Ті самі версії, що на ноутбуці.
+# torch - лише CPU-збірка з індексу PyTorch: колесо aarch64 з PyPI зібране під CUDA і тягне кілька ГБ бібліотек nvidia,
+# які на Pi не потрібні й не влазять на карту 16 ГБ.
+#   python3 -m venv .venv
+#   .venv/bin/pip install --no-cache-dir -r requirements-rpi.txt --extra-index-url https://download.pytorch.org/whl/cpu
+torch==2.14.1+cpu
+torchvision==0.29.2+cpu
 ultralytics==8.4.189
 numpy==2.4.6
 opencv-python==5.1.0.95
