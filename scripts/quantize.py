@@ -44,7 +44,14 @@ def calib_frames(n: int = 128) -> tuple[list[np.ndarray], list[str]]:
     return xs, [str(p.relative_to(MDMT)) for p in paths]
 
 
-def quantize_ort(onnx_path: Path, xs, dst: Path, percentile: float) -> dict:
+ORT_MODES = {
+    "conv": ("Conv",),                                                   # рецепт заняття 16
+    "silu": ("Conv", "Sigmoid", "Mul"),                                  # + SiLU блоків Conv, без float між згортками
+    "full": ("Conv", "Sigmoid", "Mul", "Add", "Concat", "MaxPool", "Resize"),
+}
+
+
+def quantize_ort(onnx_path: Path, xs, dst: Path, percentile: float, mode: str = "conv") -> dict:
     import onnx
     from onnxruntime.quantization import (CalibrationDataReader, CalibrationMethod, QuantFormat, QuantType,
                                           quantize_static)
@@ -53,8 +60,15 @@ def quantize_ort(onnx_path: Path, xs, dst: Path, percentile: float) -> dict:
     pre = dst.with_name(dst.stem + ".pre.onnx")
     quant_pre_process(str(onnx_path), str(pre))
     name = onnx.load(str(pre)).graph.input[0].name
-    convs = [n.name for n in onnx.load(str(pre)).graph.node if n.op_type == "Conv"]
+    graph = onnx.load(str(pre)).graph
+    convs = [n.name for n in graph.node if n.op_type == "Conv"]
     head = [c for c in convs if HEAD_FLOAT.match(c)]
+    ops = ORT_MODES[mode]
+    # у голові квантую лише згортки й SiLU блоків Conv, декодування боксів і вихідні згортки - float;
+    # Mul і Sigmoid поза SiLU (увага в model.10) теж не чіпаю
+    nodes = [n.name for n in graph.node if n.op_type in ops and n.name not in head
+             and not (n.op_type in ("Sigmoid", "Mul") and "/act/" not in n.name)
+             and not ("/model.23/" in n.name and not (n.op_type == "Conv" or "/act/" in n.name))]
 
     class Reader(CalibrationDataReader):
         def __init__(self):
@@ -65,12 +79,13 @@ def quantize_ort(onnx_path: Path, xs, dst: Path, percentile: float) -> dict:
             return None if x is None else {name: x}
 
     quantize_static(str(pre), str(dst), Reader(), quant_format=QuantFormat.QDQ, per_channel=True,
-                    activation_type=QuantType.QUInt8, weight_type=QuantType.QInt8, op_types_to_quantize=["Conv"],
-                    nodes_to_exclude=head, calibrate_method=CalibrationMethod.Percentile,
+                    activation_type=QuantType.QUInt8, weight_type=QuantType.QInt8, op_types_to_quantize=list(ops),
+                    nodes_to_quantize=nodes, nodes_to_exclude=head, calibrate_method=CalibrationMethod.Percentile,
                     extra_options={"CalibPercentile": percentile, "ActivationSymmetric": False,
                                    "WeightSymmetric": True})
     pre.unlink(missing_ok=True)
-    return {"file": dst.name, "convs": len(convs), "convs_int8": len(convs) - len(head), "head_float": head,
+    return {"file": dst.name, "mode": mode, "op_types": list(ops), "nodes_int8": len(nodes), "convs": len(convs),
+            "convs_int8": len(convs) - len(head), "head_float": head,
             "activations": "uint8, асиметрично", "weights": "int8 per-channel, симетрично",
             "calibrator": f"percentile {percentile}"}
 
@@ -99,18 +114,22 @@ def main():
     ap.add_argument("--n", type=int, default=128)
     ap.add_argument("--percentile", type=float, default=99.999)
     ap.add_argument("--only", choices=("ort", "ov"))
+    ap.add_argument("--ort-mode", default="conv", choices=tuple(ORT_MODES),
+                    help="що квантувати в ONNX Runtime: лише згортки, + SiLU, + Add / Concat / MaxPool / Resize")
     a = ap.parse_args()
     src = Path(a.onnx)
     t = time.perf_counter()
     xs, names = calib_frames(a.n)
     info = {"source": src.name, "calib": {"dataset": "MDMT", "n": len(xs), "frames": names}}
     if a.only in (None, "ort"):
-        info["ort"] = quantize_ort(src, xs, src.with_name(src.stem + ".int8_ort.onnx"), a.percentile)
+        suffix = "" if a.ort_mode == "conv" else f"_{a.ort_mode}"
+        info["ort"] = quantize_ort(src, xs, src.with_name(src.stem + f".int8_ort{suffix}.onnx"), a.percentile,
+                                   a.ort_mode)
         print("ONNX Runtime INT8:", info["ort"]["file"], f"{time.perf_counter() - t:.0f} с", flush=True)
     if a.only in (None, "ov"):
         info["ov"] = quantize_ov(src, xs, src.with_name(src.stem + ".int8_ov.xml"))
         print("OpenVINO INT8:", info["ov"]["file"], f"{time.perf_counter() - t:.0f} с", flush=True)
-    out = ROOT / "results" / f"quant_{src.stem}.json"
+    out = ROOT / "results" / f"quant_{src.stem}{'' if a.ort_mode == 'conv' or a.only == 'ov' else '_' + a.ort_mode}.json"
     out.write_text(json.dumps(info, indent=1, ensure_ascii=False) + "\n")
 
 

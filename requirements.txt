@@ -18,3 +18,5 @@ PyYAML==6.0.4
 pycocotools==2.0.11
 lap==0.5.13
 trackeval @ git+https://github.com/JonathonLuiten/TrackEval.git@12c8791b303e0a0b50f753af204249e622d0281a
+ncnn==1.0.20261020
+pnnx==20260526            # лише для експорту в NCNN (цю версію вимагає Ultralytics 8.4.189)

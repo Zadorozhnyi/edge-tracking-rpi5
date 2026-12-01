@@ -1,0 +1,81 @@
+{
+ "tag": "laptop_ortmodes_t4",
+ "device": "12th Gen Intel(R) Core(TM) i7-1260P",
+ "threads": 4,
+ "cores": [
+  0,
+  2,
+  4,
+  6
+ ],
+ "versions": {
+  "python": "3.11.18",
+  "opencv": "5.1.0",
+  "numpy": "2.4.6",
+  "torch": "2.14.1+cpu",
+  "ultralytics": "8.4.189",
+  "onnxruntime": "1.32.0",
+  "openvino": "2026.4.1-22982-e213a147257-releases/2026/4",
+  "ncnn": "1.0.20261020"
+ },
+ "protocol": {
+  "warmup": 30,
+  "iters": 200,
+  "rounds": 5,
+  "what": "лише мережа: вхід 1 x 3 x 640 x 640, синхронний виклик, без пре- і постпроцесингу"
+ },
+ "power_before": {
+  "no_turbo": "1",
+  "epp": "power",
+  "governor": "powersave",
+  "scaling_max_mhz": 2100,
+  "load1": 1.94
+ },
+ "power_after": {
+  "no_turbo": "1",
+  "epp": "power",
+  "governor": "powersave",
+  "scaling_max_mhz": 2100,
+  "load1": 4.69
+ },
+ "variants": {
+  "fp32_ort": "onnxruntime:weights/yolo26n_visdrone.onnx",
+  "int8_ort": "onnxruntime:weights/yolo26n_visdrone.int8_ort.onnx",
+  "int8_silu": "onnxruntime:weights/yolo26n_visdrone.int8_ort_silu.onnx",
+  "int8_full": "onnxruntime:weights/yolo26n_visdrone.int8_ort_full.onnx"
+ },
+ "results": {
+  "fp32_ort": {
+   "p50": 34.325,
+   "p50_min": 34.003,
+   "p50_max": 34.894,
+   "p99": 99.595,
+   "rounds": 5,
+   "iters": 200
+  },
+  "int8_ort": {
+   "p50": 39.339,
+   "p50_min": 39.248,
+   "p50_max": 39.506,
+   "p99": 107.648,
+   "rounds": 5,
+   "iters": 200
+  },
+  "int8_silu": {
+   "p50": 28.125,
+   "p50_min": 28.072,
+   "p50_max": 28.283,
+   "p99": 89.82,
+   "rounds": 5,
+   "iters": 200
+  },
+  "int8_full": {
+   "p50": 26.253,
+   "p50_min": 26.175,
+   "p50_max": 26.441,
+   "p99": 95.824,
+   "rounds": 5,
+   "iters": 200
+  }
+ }
+}

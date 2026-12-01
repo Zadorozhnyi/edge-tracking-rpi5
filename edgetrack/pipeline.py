@@ -125,6 +125,47 @@ class OvBackend:
         return self.req.infer({0: x})[0]
 
 
+class NcnnBackend:
+    """NCNN на CPU (основний рантайм лектора на Raspberry Pi). Модель - тека експорту Ultralytics з model.ncnn.param
+    і model.ncnn.bin; голова в ній уже з сирим виходом (NMS-free Ultralytics при експорті вимикає)."""
+    name = "ncnn"
+
+    def __init__(self, model_dir, threads: int | None = None):
+        import ncnn
+        self.ncnn = ncnn
+        d = Path(model_dir)
+        self.net = ncnn.Net()
+        self.net.opt.use_vulkan_compute = False
+        self.net.opt.num_threads = threads or 4
+        self.net.load_param(str(d / "model.ncnn.param"))
+        self.net.load_model(str(d / "model.ncnn.bin"))
+        self.inp, self.out = self.net.input_names()[0], self.net.output_names()[0]
+
+    def __call__(self, x: np.ndarray) -> np.ndarray:
+        ex = self.net.create_extractor()
+        ex.input(self.inp, self.ncnn.Mat(np.ascontiguousarray(x[0])))
+        _, y = ex.extract(self.out)
+        return np.array(y)[None]
+
+
+def export_ncnn(weights, out_dir: Path, imgsz: int = IMGSZ) -> Path:
+    """Ваги Ultralytics -> тека NCNN (pnnx), batch 1."""
+    import shutil
+    from ultralytics import YOLO
+    out_dir = Path(out_dir)
+    if (out_dir / "model.ncnn.param").exists():
+        return out_dir
+    work = out_dir.parent / f"_export_{out_dir.name}"
+    work.mkdir(parents=True, exist_ok=True)
+    w = work / Path(weights).name
+    shutil.copy(weights, w)
+    f = YOLO(str(w)).export(format="ncnn", imgsz=imgsz, batch=1, device="cpu", verbose=False)
+    shutil.rmtree(out_dir, ignore_errors=True)
+    shutil.move(str(f), out_dir)
+    shutil.rmtree(work, ignore_errors=True)
+    return out_dir
+
+
 def export_onnx(weights, out: Path, imgsz: int = IMGSZ) -> Path:
     """Ваги Ultralytics -> ONNX з сирим виходом (NMS поза графом), batch 1, статичний вхід."""
     import shutil
@@ -150,6 +191,8 @@ def make_backend(kind: str, model_path, threads: int | None = None):
         return OrtBackend(model_path, threads)
     if kind == "openvino":
         return OvBackend(model_path, threads)
+    if kind == "ncnn":
+        return NcnnBackend(model_path, threads)
     raise ValueError(f"невідомий рантайм {kind}")
 
 

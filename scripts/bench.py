@@ -23,20 +23,7 @@ import numpy as np
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from edgetrack import pipeline, visdrone  # noqa: E402
-from edgetrack.env import device_name, versions  # noqa: E402
-
-
-def physical_cores(n: int) -> list[int]:
-    """Перші n логічних CPU, що лежать на різних фізичних ядрах."""
-    seen, out = set(), []
-    for cpu in sorted(os.sched_getaffinity(0)):
-        f = Path(f"/sys/devices/system/cpu/cpu{cpu}/topology/core_id")
-        pkg = Path(f"/sys/devices/system/cpu/cpu{cpu}/topology/physical_package_id")
-        key = (pkg.read_text().strip() if pkg.exists() else "0", f.read_text().strip() if f.exists() else str(cpu))
-        if key not in seen:
-            seen.add(key)
-            out.append(cpu)
-    return out[:n]
+from edgetrack.env import device_name, physical_cores, versions  # noqa: E402
 
 
 def power_state() -> dict:

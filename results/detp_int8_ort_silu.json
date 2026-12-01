@@ -1,0 +1,50 @@
+{
+ "tag": "int8_ort_silu",
+ "backend": "onnxruntime",
+ "model": "yolo26n_visdrone.int8_ort_silu.onnx",
+ "conf": 0.001,
+ "max_det": 1000,
+ "map50_95": 0.1458,
+ "map50": 0.2632,
+ "recall_by_size_conf025": {
+  "tiny": {
+   "recall": 0.2802,
+   "found": 7597,
+   "n_gt": 27108
+  },
+  "small": {
+   "recall": 0.6623,
+   "found": 5775,
+   "n_gt": 8719
+  },
+  "medium": {
+   "recall": 0.8381,
+   "found": 2428,
+   "n_gt": 2897
+  },
+  "large": {
+   "recall": 0.6857,
+   "found": 24,
+   "n_gt": 35
+  },
+  "lt32": {
+   "recall": 0.3732,
+   "found": 13372,
+   "n_gt": 35827
+  }
+ },
+ "vs_fp32": {
+  "d_map50_95": -0.0053,
+  "d_map50_95_ci": [
+   -0.007,
+   -0.0036
+  ],
+  "d_recall_lt32": -0.0074,
+  "d_recall_lt32_ci": [
+   -0.0096,
+   -0.0052
+  ],
+  "n_boot": 200
+ },
+ "wall_s": 129.8
+}

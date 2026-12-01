@@ -24,7 +24,7 @@ ITEMS = ROOT / "runs" / "det_items"
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--backend", required=True, choices=("pytorch", "onnxruntime", "openvino"))
+    ap.add_argument("--backend", required=True, choices=("pytorch", "onnxruntime", "openvino", "ncnn"))
     ap.add_argument("--model", required=True)
     ap.add_argument("--tag", required=True)
     ap.add_argument("--ref", help="tag опорної моделі, з якою порівнювати")

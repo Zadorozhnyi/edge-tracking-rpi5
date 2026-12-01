@@ -21,7 +21,7 @@ import numpy as np
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from edgetrack import mot_eval, pipeline, stream, visdrone  # noqa: E402
-from edgetrack.env import device_name, versions  # noqa: E402
+from edgetrack.env import device_name, physical_cores, versions  # noqa: E402
 
 COCO_TO_MOT = (0, 2, 5, 7)   # person, car, bus, truck - лише щоб перевірити обв'язку на вагах COCO
 
@@ -29,22 +29,31 @@ COCO_TO_MOT = (0, 2, 5, 7)   # person, car, bus, truck - лише щоб пер�
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--weights", required=True, help="ваги Ultralytics (.pt)")
-    ap.add_argument("--backend", default="pytorch", choices=("pytorch", "onnxruntime", "openvino"))
+    ap.add_argument("--backend", default="pytorch", choices=("pytorch", "onnxruntime", "openvino", "ncnn"))
     ap.add_argument("--model", help="ONNX або OpenVINO IR для onnxruntime / openvino (інакше експорт з --weights)")
     ap.add_argument("--threads", type=int, default=4)
     ap.add_argument("--conf", type=float, default=0.1, help="поріг детектора: ByteTrack бере й слабкі бокси від 0.1")
     ap.add_argument("--seqs", nargs="*", help="послідовності VID val (за замовчуванням усі)")
     ap.add_argument("--max-frames", type=int, help="лише перші N кадрів кожної послідовності (швидка перевірка)")
     ap.add_argument("--tag", help="назва прогону (за замовчуванням <ваги>_<рантайм>_t<потоки>)")
+    ap.add_argument("--pin", type=int, default=0, help="прив'язати процес до N різних фізичних ядер (0 - не прив'язувати)")
     ap.add_argument("--prefetch", type=int, default=0,
                     help="читати й готувати кадри в окремому потоці, черга на N кадрів (0 - усе в одному потоці)")
     a = ap.parse_args()
 
+    cores = physical_cores(a.pin) if a.pin else sorted(os.sched_getaffinity(0))
+    if a.pin:
+        os.sched_setaffinity(0, cores)          # до створення сесії й потоку читання: вони успадковують прив'язку
     weights = Path(a.weights)
     tag = a.tag or f"{weights.stem}_{a.backend}_t{a.threads}"
     model_path = weights
     if a.backend != "pytorch":
-        model_path = Path(a.model) if a.model else pipeline.export_onnx(weights, ROOT / "weights" / f"{weights.stem}.onnx")
+        if a.model:
+            model_path = Path(a.model)
+        elif a.backend == "ncnn":
+            model_path = pipeline.export_ncnn(weights, ROOT / "weights" / f"{weights.stem}_ncnn_model")
+        else:
+            model_path = pipeline.export_onnx(weights, ROOT / "weights" / f"{weights.stem}.onnx")
     backend = pipeline.make_backend(a.backend, model_path, a.threads)
 
     probe = backend(np.zeros((1, 3, pipeline.IMGSZ, pipeline.IMGSZ), np.float32))
@@ -79,7 +88,7 @@ def main():
     frame = np.concatenate(times["frame"])
     res = {
         "tag": tag, "weights": weights.name, "model": Path(model_path).name, "backend": a.backend,
-        "threads": a.threads, "prefetch": a.prefetch, "conf": a.conf, "classes_nc": nc, "seqs": seqs, "max_frames": a.max_frames,
+        "threads": a.threads, "prefetch": a.prefetch, "cores": cores if a.pin else "усі", "conf": a.conf, "classes_nc": nc, "seqs": seqs, "max_frames": a.max_frames,
         "device": device_name(), "load1_at_start": round(load1, 2), "versions": versions(),
         "tracking": metrics, "latency_ms": stage,
         "fps_p50": round(1000 / float(np.percentile(frame, 50)), 2),
