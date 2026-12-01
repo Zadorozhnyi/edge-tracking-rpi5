@@ -22,6 +22,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from edgetrack import mot_eval, pipeline, stream, visdrone  # noqa: E402
 from edgetrack.env import device_name, physical_cores, versions  # noqa: E402
+from edgetrack.thermal import ThermalLog  # noqa: E402
 
 COCO_TO_MOT = (0, 2, 5, 7)   # person, car, bus, truck - лише щоб перевірити обв'язку на вагах COCO
 
@@ -65,6 +66,7 @@ def main():
     seqs = a.seqs or visdrone.sequences()
     tracks, times, sizes, throughput = {}, {}, {}, []
     t_all = time.perf_counter()
+    thermal = ThermalLog().__enter__()
     for s in seqs:
         paths = visdrone.frame_paths(s)[:a.max_frames]
         h, w = cv2.imread(str(paths[0])).shape[:2]
@@ -82,6 +84,7 @@ def main():
         throughput.append(len(paths) / dur)
         print(f"{s}: {len(paths)} кадрів, кадр p50 {np.median(tm['frame']):.1f} мс, {len(paths) / dur:.1f} к/с", flush=True)
     wall = time.perf_counter() - t_all
+    thermal.__exit__(None, None, None)
 
     metrics = mot_eval.evaluate({tag: tracks}, ROOT / "runs" / "trackeval" / tag, sizes)[tag]
     stage = {k: pipeline.summarize(np.concatenate(v)) for k, v in times.items()}
@@ -93,6 +96,7 @@ def main():
         "tracking": metrics, "latency_ms": stage,
         "fps_p50": round(1000 / float(np.percentile(frame, 50)), 2),
         "fps_sequence_mean": round(float(np.mean(throughput)), 2), "wall_s": round(wall, 1),
+        "thermal": thermal.summary(),
     }
     out = ROOT / "results" / f"track_{tag}.json"
     out.parent.mkdir(exist_ok=True)

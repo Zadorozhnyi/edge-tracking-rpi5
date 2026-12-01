@@ -23,6 +23,7 @@ import numpy as np
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from edgetrack import pipeline, visdrone  # noqa: E402
+from edgetrack.thermal import ThermalLog  # noqa: E402
 from edgetrack.env import device_name, physical_cores, versions  # noqa: E402
 
 
@@ -93,17 +94,19 @@ def main():
         be = pipeline.make_backend(kind, ROOT / path if not Path(path).is_absolute() else path, a.threads)
         steps[name] = (lambda b: (lambda: b(x)))(be)
     before = power_state()
-    res = bench_rounds(steps, a.warmup, a.iters, a.rounds)
+    with ThermalLog() as tl:
+        res = bench_rounds(steps, a.warmup, a.iters, a.rounds)
     out = {"tag": a.tag, "device": device_name(), "threads": a.threads, "cores": cores, "versions": versions(),
            "protocol": {"warmup": a.warmup, "iters": a.iters, "rounds": a.rounds,
                         "what": "лише мережа: вхід 1 x 3 x 640 x 640, синхронний виклик, без пре- і постпроцесингу"},
-           "power_before": before, "power_after": power_state(), "variants": {v.split("=")[0]: v.split("=", 1)[1]
+           "power_before": before, "power_after": power_state(), "thermal": tl.summary(), "variants": {v.split("=")[0]: v.split("=", 1)[1]
                                                                              for v in a.variants},
            "results": res}
     path = ROOT / "results" / f"bench_{a.tag}.json"
     path.write_text(json.dumps(out, indent=1, ensure_ascii=False) + "\n")
     ref = next(iter(res.values()))["p50"]
     print(f"{device_name()}, {a.threads} пот., ядра {cores}, {before}")
+    print(f"  температура і частота під час заміру: {tl.summary()}")
     for k, r in res.items():
         print(f"  {k:12s} p50 {r['p50']:8.2f} мс ({r['p50_min']:.2f}-{r['p50_max']:.2f}), p99 {r['p99']:8.2f}, "
               f"до першого {r['p50'] / ref:.2f}")

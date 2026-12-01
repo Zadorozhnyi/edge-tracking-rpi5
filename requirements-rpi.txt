@@ -1,0 +1,17 @@
+# Raspberry Pi 5 (aarch64, Raspberry Pi OS 13 trixie, Python 3.13). Ті самі версії, що на ноутбуці,
+# але колеса з PyPI під aarch64 (torch там лише для CPU, без суфікса +cpu).
+#   python3 -m venv .venv && .venv/bin/pip install -r requirements-rpi.txt
+torch==2.14.1
+torchvision==0.29.2
+ultralytics==8.4.189
+numpy==2.4.6
+opencv-python==5.1.0.95
+onnx==1.23.2
+onnxruntime==1.32.0
+openvino==2026.4.1
+ncnn==1.0.20261020
+scipy==1.17.1
+pandas==3.1.2
+PyYAML==6.0.4
+lap==0.5.13
+trackeval @ git+https://github.com/JonathonLuiten/TrackEval.git@12c8791b303e0a0b50f753af204249e622d0281a
