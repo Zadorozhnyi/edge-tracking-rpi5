@@ -1,0 +1,21 @@
+# середовища і кеші
+.venv/
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+
+# дані, ваги, проміжні артефакти (великі, у git не йдуть)
+data/
+weights/
+runs/
+work/
+*.pt
+*.onnx
+*.engine
+*.zip
+ncnn_models/
+openvino_models/
+
+# локальні файли редактора й інструментів
+.vscode/
+.idea/
