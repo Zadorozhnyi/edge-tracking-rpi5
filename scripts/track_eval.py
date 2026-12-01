@@ -11,7 +11,6 @@ from __future__ import annotations
 import argparse
 import json
 import os
-import platform
 import sys
 import time
 from pathlib import Path
@@ -21,29 +20,10 @@ import numpy as np
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-from edgetrack import mot_eval, pipeline, visdrone  # noqa: E402
+from edgetrack import mot_eval, pipeline, stream, visdrone  # noqa: E402
+from edgetrack.env import device_name, versions  # noqa: E402
 
 COCO_TO_MOT = (0, 2, 5, 7)   # person, car, bus, truck - лише щоб перевірити обв'язку на вагах COCO
-
-
-def device_name() -> str:
-    model = Path("/proc/device-tree/model")
-    if model.exists():
-        return model.read_text().strip("\x00\n")
-    for ln in Path("/proc/cpuinfo").read_text().splitlines():
-        if ln.startswith("model name"):
-            return ln.split(":", 1)[1].strip()
-    return platform.processor() or platform.machine()
-
-
-def versions() -> dict:
-    out = {"python": platform.python_version(), "opencv": cv2.__version__, "numpy": np.__version__}
-    for mod in ("torch", "ultralytics", "onnxruntime", "openvino"):
-        try:
-            out[mod] = __import__(mod).__version__
-        except ImportError:
-            pass
-    return out
 
 
 def main():
@@ -56,6 +36,8 @@ def main():
     ap.add_argument("--seqs", nargs="*", help="послідовності VID val (за замовчуванням усі)")
     ap.add_argument("--max-frames", type=int, help="лише перші N кадрів кожної послідовності (швидка перевірка)")
     ap.add_argument("--tag", help="назва прогону (за замовчуванням <ваги>_<рантайм>_t<потоки>)")
+    ap.add_argument("--prefetch", type=int, default=0,
+                    help="читати й готувати кадри в окремому потоці, черга на N кадрів (0 - усе в одному потоці)")
     a = ap.parse_args()
 
     weights = Path(a.weights)
@@ -72,27 +54,36 @@ def main():
 
     load1 = os.getloadavg()[0]
     seqs = a.seqs or visdrone.sequences()
-    tracks, times, sizes = {}, {k: [] for k in pipeline.STAGES}, {}
+    tracks, times, sizes, throughput = {}, {}, {}, []
     t_all = time.perf_counter()
     for s in seqs:
         paths = visdrone.frame_paths(s)[:a.max_frames]
         h, w = cv2.imread(str(paths[0])).shape[:2]
         sizes[s] = (w, h)
-        tracks[s], tm = pipeline.run_sequence(paths, backend, conf=a.conf, classes=classes, frame_rate=visdrone.FPS)
-        for k in pipeline.STAGES:
-            times[k].append(tm[k])
-        print(f"{s}: {len(paths)} кадрів, кадр p50 {np.median(sum(tm.values())):.1f} мс", flush=True)
+        if a.prefetch:
+            tracks[s], tm, dur = stream.run_sequence(paths, backend, conf=a.conf, classes=classes,
+                                                     frame_rate=visdrone.FPS, depth=a.prefetch)
+            tm["frame"] = tm["wait"] + tm["infer"] + tm["post"] + tm["track"]
+        else:
+            tracks[s], tm = pipeline.run_sequence(paths, backend, conf=a.conf, classes=classes, frame_rate=visdrone.FPS)
+            tm["frame"] = sum(tm[k] for k in pipeline.STAGES)
+            dur = float(tm["frame"].sum()) / 1000
+        for k, v in tm.items():
+            times.setdefault(k, []).append(v)
+        throughput.append(len(paths) / dur)
+        print(f"{s}: {len(paths)} кадрів, кадр p50 {np.median(tm['frame']):.1f} мс, {len(paths) / dur:.1f} к/с", flush=True)
     wall = time.perf_counter() - t_all
 
     metrics = mot_eval.evaluate({tag: tracks}, ROOT / "runs" / "trackeval" / tag, sizes)[tag]
     stage = {k: pipeline.summarize(np.concatenate(v)) for k, v in times.items()}
-    frame = np.concatenate([sum(t) for t in zip(*times.values())])
+    frame = np.concatenate(times["frame"])
     res = {
         "tag": tag, "weights": weights.name, "model": Path(model_path).name, "backend": a.backend,
-        "threads": a.threads, "conf": a.conf, "classes_nc": nc, "seqs": seqs, "max_frames": a.max_frames,
+        "threads": a.threads, "prefetch": a.prefetch, "conf": a.conf, "classes_nc": nc, "seqs": seqs, "max_frames": a.max_frames,
         "device": device_name(), "load1_at_start": round(load1, 2), "versions": versions(),
-        "tracking": metrics, "latency_ms": {**stage, "frame": pipeline.summarize(frame)},
-        "fps_p50": round(1000 / float(np.percentile(frame, 50)), 2), "wall_s": round(wall, 1),
+        "tracking": metrics, "latency_ms": stage,
+        "fps_p50": round(1000 / float(np.percentile(frame, 50)), 2),
+        "fps_sequence_mean": round(float(np.mean(throughput)), 2), "wall_s": round(wall, 1),
     }
     out = ROOT / "results" / f"track_{tag}.json"
     out.parent.mkdir(exist_ok=True)

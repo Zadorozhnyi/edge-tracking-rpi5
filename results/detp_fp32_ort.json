@@ -1,0 +1,50 @@
+{
+ "tag": "fp32_ort",
+ "backend": "onnxruntime",
+ "model": "yolo26n_visdrone.onnx",
+ "conf": 0.001,
+ "max_det": 1000,
+ "map50_95": 0.1512,
+ "map50": 0.2704,
+ "recall_by_size_conf025": {
+  "tiny": {
+   "recall": 0.288,
+   "found": 7806,
+   "n_gt": 27108
+  },
+  "small": {
+   "recall": 0.6689,
+   "found": 5832,
+   "n_gt": 8719
+  },
+  "medium": {
+   "recall": 0.8402,
+   "found": 2434,
+   "n_gt": 2897
+  },
+  "large": {
+   "recall": 0.7143,
+   "found": 25,
+   "n_gt": 35
+  },
+  "lt32": {
+   "recall": 0.3807,
+   "found": 13638,
+   "n_gt": 35827
+  }
+ },
+ "vs_fp32": {
+  "d_map50_95": -0.0,
+  "d_map50_95_ci": [
+   -0.0,
+   -0.0
+  ],
+  "d_recall_lt32": 0.0,
+  "d_recall_lt32_ci": [
+   0.0,
+   0.0
+  ],
+  "n_boot": 200
+ },
+ "wall_s": 143.0
+}

@@ -51,7 +51,7 @@ def _write_gt(seq: str, n_frames: int, wh: tuple[int, int], gt_dir: Path, fps: i
 
 
 def _write_tracks(seq: str, tracks: list[np.ndarray], path: Path) -> int:
-    """Треки по кадрах (M x 7: x1, y1, x2, y2, id, score, cls) -> MOT-файл; бокси в зонах ігнорування - геть."""
+    """Треки по кадрах (M x 7: x1, y1, x2, y2, id, score, cls) -> MOT-файл, бокси в зонах ігнорування - геть."""
     _, _, zones = visdrone.split_gt(visdrone.vid_gt(seq))
     dropped = 0
     with open(path, "w") as f:

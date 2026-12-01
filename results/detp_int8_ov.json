@@ -1,0 +1,50 @@
+{
+ "tag": "int8_ov",
+ "backend": "openvino",
+ "model": "yolo26n_visdrone.int8_ov.xml",
+ "conf": 0.001,
+ "max_det": 1000,
+ "map50_95": 0.1416,
+ "map50": 0.2572,
+ "recall_by_size_conf025": {
+  "tiny": {
+   "recall": 0.2658,
+   "found": 7204,
+   "n_gt": 27108
+  },
+  "small": {
+   "recall": 0.6447,
+   "found": 5621,
+   "n_gt": 8719
+  },
+  "medium": {
+   "recall": 0.8271,
+   "found": 2396,
+   "n_gt": 2897
+  },
+  "large": {
+   "recall": 0.6571,
+   "found": 23,
+   "n_gt": 35
+  },
+  "lt32": {
+   "recall": 0.358,
+   "found": 12825,
+   "n_gt": 35827
+  }
+ },
+ "vs_fp32": {
+  "d_map50_95": -0.0096,
+  "d_map50_95_ci": [
+   -0.0112,
+   -0.0078
+  ],
+  "d_recall_lt32": -0.0227,
+  "d_recall_lt32_ci": [
+   -0.0254,
+   -0.0201
+  ],
+  "n_boot": 200
+ },
+ "wall_s": 135.1
+}

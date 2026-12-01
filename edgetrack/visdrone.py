@@ -22,7 +22,7 @@ DET = VISDRONE / "VisDrone2019-DET-val"
 NAMES = ("pedestrian", "people", "bicycle", "car", "van", "truck", "tricycle", "awning-tricycle", "bus", "motor")
 # класи, на яких VisDrone рахує MOT: pedestrian, car, van, truck, bus (індекси в NAMES, тобто category - 1)
 MOT_CLASSES = (0, 3, 4, 5, 8)
-FPS = 30   # кадрова частота для ByteTrack і seqinfo.ini; у VisDrone-VID її не вказано, кадри знято з відео 25-30 к/с
+FPS = 30   # кадрова частота для ByteTrack і seqinfo.ini. У VisDrone-VID її не вказано, кадри знято з відео 25-30 к/с
 
 
 def sequences() -> list[str]:

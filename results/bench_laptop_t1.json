@@ -1,0 +1,86 @@
+{
+ "tag": "laptop_t1",
+ "device": "12th Gen Intel(R) Core(TM) i7-1260P",
+ "threads": 1,
+ "cores": [
+  0
+ ],
+ "versions": {
+  "python": "3.11.18",
+  "opencv": "5.1.0",
+  "numpy": "2.4.6",
+  "torch": "2.14.1+cpu",
+  "ultralytics": "8.4.189",
+  "onnxruntime": "1.32.0",
+  "openvino": "2026.4.1-22982-e213a147257-releases/2026/4"
+ },
+ "protocol": {
+  "warmup": 30,
+  "iters": 200,
+  "rounds": 5,
+  "what": "лише мережа: вхід 1 x 3 x 640 x 640, синхронний виклик, без пре- і постпроцесингу"
+ },
+ "power_before": {
+  "no_turbo": "1",
+  "epp": "power",
+  "governor": "powersave",
+  "scaling_max_mhz": 2100,
+  "load1": 1.43
+ },
+ "power_after": {
+  "no_turbo": "1",
+  "epp": "power",
+  "governor": "powersave",
+  "scaling_max_mhz": 2100,
+  "load1": 1.2
+ },
+ "variants": {
+  "fp32_pt": "pytorch:weights/yolo26n_visdrone.pt",
+  "fp32_ort": "onnxruntime:weights/yolo26n_visdrone.onnx",
+  "int8_ort": "onnxruntime:weights/yolo26n_visdrone.int8_ort.onnx",
+  "fp32_ov": "openvino:weights/yolo26n_visdrone.onnx",
+  "int8_ov": "openvino:weights/yolo26n_visdrone.int8_ov.xml"
+ },
+ "results": {
+  "fp32_pt": {
+   "p50": 162.2,
+   "p50_min": 162.172,
+   "p50_max": 162.361,
+   "p99": 169.325,
+   "rounds": 5,
+   "iters": 200
+  },
+  "fp32_ort": {
+   "p50": 114.035,
+   "p50_min": 114.017,
+   "p50_max": 114.151,
+   "p99": 118.795,
+   "rounds": 5,
+   "iters": 200
+  },
+  "int8_ort": {
+   "p50": 88.746,
+   "p50_min": 88.534,
+   "p50_max": 88.862,
+   "p99": 96.966,
+   "rounds": 5,
+   "iters": 200
+  },
+  "fp32_ov": {
+   "p50": 117.504,
+   "p50_min": 117.355,
+   "p50_max": 117.681,
+   "p99": 129.64,
+   "rounds": 5,
+   "iters": 200
+  },
+  "int8_ov": {
+   "p50": 69.721,
+   "p50_min": 69.677,
+   "p50_max": 69.795,
+   "p99": 74.373,
+   "rounds": 5,
+   "iters": 200
+  }
+ }
+}
