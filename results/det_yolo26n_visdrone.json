@@ -1,0 +1,42 @@
+{
+ "tag": "yolo26n_visdrone",
+ "model": "yolo26n_visdrone.pt",
+ "max_det": 1000,
+ "map50_95": 0.164,
+ "map50": 0.3017,
+ "precision": 0.4244,
+ "recall": 0.317,
+ "speed_ms_ultralytics": {
+  "preprocess": 0.95,
+  "inference": 36.24,
+  "loss": 0.0,
+  "postprocess": 13.13
+ },
+ "recall_by_size_conf025": {
+  "tiny": {
+   "recall": 0.2856,
+   "found": 7742,
+   "n_gt": 27108
+  },
+  "small": {
+   "recall": 0.6658,
+   "found": 5805,
+   "n_gt": 8719
+  },
+  "medium": {
+   "recall": 0.8402,
+   "found": 2434,
+   "n_gt": 2897
+  },
+  "large": {
+   "recall": 0.7143,
+   "found": 25,
+   "n_gt": 35
+  },
+  "lt32": {
+   "recall": 0.3781,
+   "found": 13547,
+   "n_gt": 35827
+  }
+ }
+}

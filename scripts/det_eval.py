@@ -32,7 +32,7 @@ def iou(a: np.ndarray, b: np.ndarray) -> np.ndarray:
     return inter / (area(a)[:, None] + area(b)[None] - inter + 1e-9)
 
 
-def recall_by_size(model, yaml_path: Path, conf: float = 0.25, imgsz: int = 640) -> dict:
+def recall_by_size(model, yaml_path: Path, conf: float = 0.25, imgsz: int = 640, max_det: int = 1000) -> dict:
     root = yaml_path.parent
     hits = {k: [0, 0] for k, *_ in BUCKETS}
     for img in sorted((root / "images" / "val").glob("*.jpg")):
@@ -43,7 +43,7 @@ def recall_by_size(model, yaml_path: Path, conf: float = 0.25, imgsz: int = 640)
         gt = np.stack([(lab[:, 1] - lab[:, 3] / 2) * w, (lab[:, 2] - lab[:, 4] / 2) * h,
                        (lab[:, 1] + lab[:, 3] / 2) * w, (lab[:, 2] + lab[:, 4] / 2) * h], 1)
         side = np.sqrt(lab[:, 3] * w * lab[:, 4] * h) * imgsz / max(w, h)
-        r = model.predict(str(img), imgsz=imgsz, conf=conf, verbose=False)[0].boxes
+        r = model.predict(str(img), imgsz=imgsz, conf=conf, max_det=max_det, verbose=False)[0].boxes
         pred, pcls = r.xyxy.cpu().numpy(), r.cls.cpu().numpy()
         got = np.zeros(len(gt), bool)
         if len(pred):
@@ -64,18 +64,21 @@ def main():
     ap.add_argument("--model", required=True)
     ap.add_argument("--tag")
     ap.add_argument("--batch", type=int, default=1, help="1 для ONNX / OpenVINO / NCNN зі статичним входом")
+    ap.add_argument("--max-det", type=int, default=1000,
+                    help="у VisDrone val на кадрі до 317 цілей, а детекцій до NMS ще більше: 300 (дефолт Ultralytics) "
+                         "занижує mAP50 на 0.011")
     a = ap.parse_args()
     from ultralytics import YOLO
 
     yaml_path = visdrone.det_to_yolo()
-    tag = a.tag or Path(a.model).stem
+    tag = a.tag or Path(a.model).stem + ("" if a.max_det == 1000 else f"_maxdet{a.max_det}")
     model = YOLO(a.model, task="detect")
-    m = model.val(data=str(yaml_path), imgsz=640, batch=a.batch, conf=0.001, iou=0.7, plots=False, verbose=False,
+    m = model.val(data=str(yaml_path), imgsz=640, batch=a.batch, conf=0.001, iou=0.7, max_det=a.max_det, plots=False, verbose=False,
                   project=str(ROOT / "runs" / "det"), name=tag, exist_ok=True)
-    res = {"tag": tag, "model": Path(a.model).name, "map50_95": round(float(m.box.map), 4),
+    res = {"tag": tag, "model": Path(a.model).name, "max_det": a.max_det, "map50_95": round(float(m.box.map), 4),
            "map50": round(float(m.box.map50), 4), "precision": round(float(m.box.mp), 4),
            "recall": round(float(m.box.mr), 4), "speed_ms_ultralytics": {k: round(v, 2) for k, v in m.speed.items()},
-           "recall_by_size_conf025": recall_by_size(model, yaml_path)}
+           "recall_by_size_conf025": recall_by_size(model, yaml_path, max_det=a.max_det)}
     out = ROOT / "results" / f"det_{tag}.json"
     out.parent.mkdir(exist_ok=True)
     out.write_text(json.dumps(res, indent=1, ensure_ascii=False) + "\n")

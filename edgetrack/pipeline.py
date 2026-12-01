@@ -40,10 +40,11 @@ class Letterbox:
         return b
 
 
-def decode(y: np.ndarray, conf: float = 0.1, iou: float = 0.7, max_det: int = 300, classes=None) -> np.ndarray:
+def decode(y: np.ndarray, conf: float = 0.1, iou: float = 0.7, max_det: int = 1000, classes=None) -> np.ndarray:
     """Сирий вихід 1 x (4 + nc) x A -> N x 6 (x1, y1, x2, y2, score, cls) у пікселях входу мережі.
 
     Як у Ultralytics: один клас на якір (найкращий), NMS окремо для кожного класу, не більше max_det боксів.
+    max_det 1000, а не 300: у VisDrone на кадрі буває понад 300 цілей.
     """
     p = np.asarray(y, dtype=np.float32)[0].T
     scores = p[:, 4:]
