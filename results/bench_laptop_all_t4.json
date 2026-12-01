@@ -1,0 +1,99 @@
+{
+ "tag": "laptop_all_t4",
+ "device": "12th Gen Intel(R) Core(TM) i7-1260P",
+ "threads": 4,
+ "cores": [
+  0,
+  2,
+  4,
+  6
+ ],
+ "versions": {
+  "python": "3.11.18",
+  "opencv": "5.1.0",
+  "numpy": "2.4.6",
+  "torch": "2.14.1+cpu",
+  "ultralytics": "8.4.189",
+  "onnxruntime": "1.32.0",
+  "openvino": "2026.4.1-22982-e213a147257-releases/2026/4",
+  "ncnn": "1.0.20261020"
+ },
+ "protocol": {
+  "warmup": 30,
+  "iters": 200,
+  "rounds": 5,
+  "what": "лише мережа: вхід 1 x 3 x 640 x 640, синхронний виклик, без пре- і постпроцесингу"
+ },
+ "power_before": {
+  "no_turbo": "1",
+  "epp": "power",
+  "governor": "powersave",
+  "scaling_max_mhz": 2100,
+  "load1": 2.65
+ },
+ "power_after": {
+  "no_turbo": "1",
+  "epp": "power",
+  "governor": "powersave",
+  "scaling_max_mhz": 2100,
+  "load1": 5.23
+ },
+ "variants": {
+  "fp32_pt": "pytorch:weights/yolo26n_visdrone.pt",
+  "fp32_ort": "onnxruntime:weights/yolo26n_visdrone.onnx",
+  "int8_ort_full": "onnxruntime:weights/yolo26n_visdrone.int8_ort_full.onnx",
+  "fp32_ov": "openvino:weights/yolo26n_visdrone.onnx",
+  "int8_ov": "openvino:weights/yolo26n_visdrone.int8_ov.xml",
+  "fp32_ncnn": "ncnn:weights/yolo26n_visdrone_ncnn_model"
+ },
+ "results": {
+  "fp32_pt": {
+   "p50": 72.978,
+   "p50_min": 71.813,
+   "p50_max": 75.797,
+   "p99": 165.85,
+   "rounds": 5,
+   "iters": 200
+  },
+  "fp32_ort": {
+   "p50": 36.666,
+   "p50_min": 36.065,
+   "p50_max": 37.251,
+   "p99": 75.092,
+   "rounds": 5,
+   "iters": 200
+  },
+  "int8_ort_full": {
+   "p50": 27.5,
+   "p50_min": 27.348,
+   "p50_max": 27.95,
+   "p99": 96.02,
+   "rounds": 5,
+   "iters": 200
+  },
+  "fp32_ov": {
+   "p50": 35.33,
+   "p50_min": 35.062,
+   "p50_max": 35.592,
+   "p99": 74.865,
+   "rounds": 5,
+   "iters": 200
+  },
+  "int8_ov": {
+   "p50": 21.547,
+   "p50_min": 21.399,
+   "p50_max": 21.641,
+   "p99": 34.751,
+   "rounds": 5,
+   "iters": 200
+  },
+  "fp32_ncnn": {
+   "p50": 73.713,
+   "p50_min": 71.301,
+   "p50_max": 75.635,
+   "p99": 157.472,
+   "rounds": 5,
+   "iters": 200
+  }
+ }
+}

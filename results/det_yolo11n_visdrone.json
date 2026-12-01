@@ -1,0 +1,42 @@
+{
+ "tag": "yolo11n_visdrone",
+ "model": "yolo11n_visdrone.pt",
+ "max_det": 1000,
+ "map50_95": 0.1711,
+ "map50": 0.3081,
+ "precision": 0.4197,
+ "recall": 0.3252,
+ "speed_ms_ultralytics": {
+  "preprocess": 0.81,
+  "inference": 41.52,
+  "loss": 0.0,
+  "postprocess": 13.13
+ },
+ "recall_by_size_conf025": {
+  "tiny": {
+   "recall": 0.2858,
+   "found": 7748,
+   "n_gt": 27108
+  },
+  "small": {
+   "recall": 0.6834,
+   "found": 5959,
+   "n_gt": 8719
+  },
+  "medium": {
+   "recall": 0.8471,
+   "found": 2454,
+   "n_gt": 2897
+  },
+  "large": {
+   "recall": 0.6286,
+   "found": 22,
+   "n_gt": 35
+  },
+  "lt32": {
+   "recall": 0.3826,
+   "found": 13707,
+   "n_gt": 35827
+  }
+ }
+}

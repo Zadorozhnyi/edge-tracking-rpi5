@@ -1,0 +1,96 @@
+{
+ "tag": "laptop_all_t1",
+ "device": "12th Gen Intel(R) Core(TM) i7-1260P",
+ "threads": 1,
+ "cores": [
+  0
+ ],
+ "versions": {
+  "python": "3.11.18",
+  "opencv": "5.1.0",
+  "numpy": "2.4.6",
+  "torch": "2.14.1+cpu",
+  "ultralytics": "8.4.189",
+  "onnxruntime": "1.32.0",
+  "openvino": "2026.4.1-22982-e213a147257-releases/2026/4",
+  "ncnn": "1.0.20261020"
+ },
+ "protocol": {
+  "warmup": 30,
+  "iters": 200,
+  "rounds": 5,
+  "what": "лише мережа: вхід 1 x 3 x 640 x 640, синхронний виклик, без пре- і постпроцесингу"
+ },
+ "power_before": {
+  "no_turbo": "1",
+  "epp": "power",
+  "governor": "powersave",
+  "scaling_max_mhz": 2100,
+  "load1": 1.41
+ },
+ "power_after": {
+  "no_turbo": "1",
+  "epp": "power",
+  "governor": "powersave",
+  "scaling_max_mhz": 2100,
+  "load1": 2.53
+ },
+ "variants": {
+  "fp32_pt": "pytorch:weights/yolo26n_visdrone.pt",
+  "fp32_ort": "onnxruntime:weights/yolo26n_visdrone.onnx",
+  "int8_ort_full": "onnxruntime:weights/yolo26n_visdrone.int8_ort_full.onnx",
+  "fp32_ov": "openvino:weights/yolo26n_visdrone.onnx",
+  "int8_ov": "openvino:weights/yolo26n_visdrone.int8_ov.xml",
+  "fp32_ncnn": "ncnn:weights/yolo26n_visdrone_ncnn_model"
+ },
+ "results": {
+  "fp32_pt": {
+   "p50": 170.018,
+   "p50_min": 166.11,
+   "p50_max": 171.752,
+   "p99": 373.137,
+   "rounds": 5,
+   "iters": 200
+  },
+  "fp32_ort": {
+   "p50": 115.858,
+   "p50_min": 113.733,
+   "p50_max": 122.105,
+   "p99": 259.445,
+   "rounds": 5,
+   "iters": 200
+  },
+  "int8_ort_full": {
+   "p50": 61.973,
+   "p50_min": 60.979,
+   "p50_max": 64.553,
+   "p99": 114.472,
+   "rounds": 5,
+   "iters": 200
+  },
+  "fp32_ov": {
+   "p50": 117.992,
+   "p50_min": 117.347,
+   "p50_max": 122.838,
+   "p99": 163.465,
+   "rounds": 5,
+   "iters": 200
+  },
+  "int8_ov": {
+   "p50": 69.823,
+   "p50_min": 69.701,
+   "p50_max": 72.778,
+   "p99": 92.215,
+   "rounds": 5,
+   "iters": 200
+  },
+  "fp32_ncnn": {
+   "p50": 164.269,
+   "p50_min": 158.846,
+   "p50_max": 178.155,
+   "p99": 325.45,
+   "rounds": 5,
+   "iters": 200
+  }
+ }
+}

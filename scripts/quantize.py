@@ -64,7 +64,7 @@ def quantize_ort(onnx_path: Path, xs, dst: Path, percentile: float, mode: str = 
     convs = [n.name for n in graph.node if n.op_type == "Conv"]
     head = [c for c in convs if HEAD_FLOAT.match(c)]
     ops = ORT_MODES[mode]
-    # у голові квантую лише згортки й SiLU блоків Conv, декодування боксів і вихідні згортки - float;
+    # у голові квантую лише згортки й SiLU блоків Conv, декодування боксів і вихідні згортки - float,
     # Mul і Sigmoid поза SiLU (увага в model.10) теж не чіпаю
     nodes = [n.name for n in graph.node if n.op_type in ops and n.name not in head
              and not (n.op_type in ("Sigmoid", "Mul") and "/act/" not in n.name)
