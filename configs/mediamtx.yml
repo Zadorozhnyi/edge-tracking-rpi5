@@ -1,0 +1,16 @@
+# MediaMTX для демо: приймає H.264 від scripts/live.py по RTSP і віддає його браузеру по WebRTC.
+# Сторінка перегляду: http://<адреса пристрою>:8889/edge
+logLevel: info
+api: yes
+apiAddress: 127.0.0.1:9997
+rtsp: yes
+rtspAddress: :8554
+rtspTransports: [tcp]
+rtmp: no
+hls: no
+srt: no
+webrtc: yes
+webrtcAddress: :8889
+webrtcLocalUDPAddress: :8189
+paths:
+  all_others:

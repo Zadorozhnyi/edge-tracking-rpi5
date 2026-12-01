@@ -19,3 +19,6 @@ openvino_models/
 # локальні файли редактора й інструментів
 .vscode/
 .idea/
+
+# сторонні бінарні файли (MediaMTX)
+third_party/
