@@ -41,18 +41,42 @@ Baseline - той самий донавчений детектор у PyTorch FP
 ## Структура
 
 ```
-colab/      ноутбук донавчання детектора в Colab
+colab/                  ноутбук донавчання детектора в Colab
+edgetrack/visdrone.py   кадри й розмітка VisDrone, DET val у форматі YOLO
+edgetrack/pipeline.py   стадії кадру: letterbox, рантайм, декодування і NMS, ByteTrack, замір кожної стадії
+edgetrack/mot_eval.py   HOTA / MOTA / IDF1 через TrackEval за протоколом VisDrone-MOT
+scripts/track_eval.py   детектор + трекер на VID val: метрики трекінгу і час стадій -> results/track_*.json
+scripts/det_eval.py     mAP і recall за розміром цілі на DET val -> results/det_*.json
+scripts/check_eval.py   перевірка протоколу: розмітка, подана як вихід трекера, дає 1.0
 ```
 
-Код пайплайна, скрипти оцінки і результати додаю по етапах.
+Детектор віддає сирий вихід (NMS поза графом), а декодування і NMS однакові для всіх рантаймів. Мій NMS на numpy і
+OpenCV дає ті самі бокси, що й NMS Ultralytics, а PyTorch, ONNX Runtime і OpenVINO на тих самих кадрах дають однакові
+треки, тож різниця між рантаймами - лише у швидкості та точності самої мережі.
+
+Протокол трекінгу: цілі - 5 класів VisDrone-MOT (pedestrian, car, van, truck, bus) як один клас. Інші класи й цілі в
+зонах ігнорування - відволікачі: бокс трекера, що збігся з ними або має центр у зоні ігнорування, не рахується ні як
+TP, ні як FP.
 
 ## Встановлення (ноутбук)
+
+Потрібен Python 3.11 (не rc: torch 2.14 вимагає `sys.get_int_max_str_digits`).
 
 ```bash
 python3.11 -m venv .venv
 .venv/bin/pip install -r requirements.txt --extra-index-url https://download.pytorch.org/whl/cpu
+.venv/bin/python scripts/check_eval.py
+```
+
+## Запуск
+
+```bash
+.venv/bin/python scripts/det_eval.py --model weights/yolo26n_visdrone.pt
+.venv/bin/python scripts/track_eval.py --weights weights/yolo26n_visdrone.pt --backend pytorch --threads 4
+.venv/bin/python scripts/track_eval.py --weights weights/yolo26n_visdrone.pt --backend openvino --threads 4
 ```
 
 ## Дані
 
-VisDrone2019 DET val і VID val - скриптом курсу `tools/fetch_visdrone.py`. Ваги, дані й проміжні моделі в git не йдуть.
+VisDrone2019 DET val і VID val - скриптом курсу `tools/fetch_visdrone.py`, корінь даних - змінна `VISDRONE_ROOT`
+(за замовчуванням `data/visdrone`). Ваги, дані й проміжні моделі в git не йдуть.

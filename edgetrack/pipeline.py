@@ -1,0 +1,210 @@
+"""Кадр -> детекції -> треки. Стадії однакові для всіх рантаймів, різниться лише інференс.
+
+Детектор віддає сирий вихід 1 x (4 + nc) x 8400 (cx, cy, w, h і скори класів), NMS робиться тут, у numpy і OpenCV.
+Так один постпроцесинг працює і для PyTorch, і для ONNX Runtime, OpenVINO та NCNN: експорт NCNN в Ultralytics
+NMS-free голову YOLO26 все одно вимикає, тож для чесного порівняння всі рантайми отримують той самий вихід.
+"""
+from __future__ import annotations
+
+import contextlib
+import time
+from pathlib import Path
+from types import SimpleNamespace
+
+import cv2
+import numpy as np
+
+IMGSZ = 640
+
+
+class Letterbox:
+    """Кадр BGR -> вхід 1 x 3 x 640 x 640 float32 RGB [0, 1] з сірими полями (114) і назад для боксів."""
+
+    def __init__(self, w: int, h: int, size: int = IMGSZ):
+        self.size = size
+        self.s = min(size / w, size / h)
+        self.nw, self.nh = round(w * self.s), round(h * self.s)
+        self.px, self.py = (size - self.nw) // 2, (size - self.nh) // 2
+
+    def __call__(self, frame: np.ndarray) -> np.ndarray:
+        im = cv2.resize(frame, (self.nw, self.nh), interpolation=cv2.INTER_LINEAR)
+        canvas = np.full((self.size, self.size, 3), 114, np.uint8)
+        canvas[self.py:self.py + self.nh, self.px:self.px + self.nw] = im
+        x = canvas[:, :, ::-1].transpose(2, 0, 1)[None].astype(np.float32) / 255.0
+        return np.ascontiguousarray(x)
+
+    def unmap(self, xyxy: np.ndarray) -> np.ndarray:
+        b = xyxy.astype(np.float32).copy()
+        b[:, [0, 2]] = (b[:, [0, 2]] - self.px) / self.s
+        b[:, [1, 3]] = (b[:, [1, 3]] - self.py) / self.s
+        return b
+
+
+def decode(y: np.ndarray, conf: float = 0.1, iou: float = 0.7, max_det: int = 300, classes=None) -> np.ndarray:
+    """Сирий вихід 1 x (4 + nc) x A -> N x 6 (x1, y1, x2, y2, score, cls) у пікселях входу мережі.
+
+    Як у Ultralytics: один клас на якір (найкращий), NMS окремо для кожного класу, не більше max_det боксів.
+    """
+    p = np.asarray(y, dtype=np.float32)[0].T
+    scores = p[:, 4:]
+    cls = scores.argmax(1)
+    sc = scores[np.arange(len(p)), cls]
+    keep = sc >= conf
+    if classes is not None:
+        keep &= np.isin(cls, classes)
+    p, cls, sc = p[keep], cls[keep], sc[keep]
+    if not len(p):
+        return np.zeros((0, 6), np.float32)
+    xywh = np.stack([p[:, 0] - p[:, 2] / 2, p[:, 1] - p[:, 3] / 2, p[:, 2], p[:, 3]], 1)
+    idx = cv2.dnn.NMSBoxesBatched(xywh.tolist(), sc.tolist(), cls.tolist(), conf, iou)
+    idx = np.asarray(idx, dtype=np.int64).reshape(-1)
+    idx = idx[np.argsort(-sc[idx])][:max_det]
+    b = xywh[idx]
+    return np.concatenate([b[:, :2], b[:, :2] + b[:, 2:], sc[idx, None], cls[idx, None].astype(np.float32)], 1)
+
+
+# ------------------------------------------------------------------ рантайми: x (1x3x640x640 float32) -> сирий вихід
+class TorchBackend:
+    """PyTorch FP32 на CPU - baseline. Голову перемикаю на сирий вихід, як в експорті без NMS."""
+    name = "pytorch"
+
+    def __init__(self, weights, threads: int | None = None):
+        import torch
+        from ultralytics import YOLO
+        if threads:
+            torch.set_num_threads(threads)
+        model = YOLO(str(weights)).model
+        head = model.model[-1]
+        if hasattr(head, "end2end"):
+            with contextlib.suppress(Exception):
+                head.end2end = False
+        self.model = model.fuse().eval()
+        for prm in self.model.parameters():
+            prm.requires_grad_(False)
+        self.torch = torch
+        self.names = model.names
+
+    def __call__(self, x: np.ndarray) -> np.ndarray:
+        with self.torch.inference_mode():
+            y = self.model(self.torch.from_numpy(x))
+        y = y[0] if isinstance(y, (tuple, list)) else y
+        return y.numpy()
+
+
+class OrtBackend:
+    name = "onnxruntime"
+
+    def __init__(self, onnx_path, threads: int | None = None):
+        import onnxruntime as ort
+        so = ort.SessionOptions()
+        so.log_severity_level = 3
+        if threads:
+            so.intra_op_num_threads, so.inter_op_num_threads = threads, 1
+        self.sess = ort.InferenceSession(str(onnx_path), so, providers=["CPUExecutionProvider"])
+        self.inp = self.sess.get_inputs()[0].name
+
+    def __call__(self, x: np.ndarray) -> np.ndarray:
+        return self.sess.run(None, {self.inp: x})[0]
+
+
+class OvBackend:
+    name = "openvino"
+
+    def __init__(self, model_path, threads: int | None = None, precision: str | None = None):
+        import openvino as ov
+        cfg = {"PERFORMANCE_HINT": "LATENCY"}
+        if threads:
+            cfg["INFERENCE_NUM_THREADS"] = threads
+        if precision:
+            cfg["INFERENCE_PRECISION_HINT"] = precision
+        self.compiled = ov.Core().compile_model(str(model_path), "CPU", cfg)
+        self.req = self.compiled.create_infer_request()
+
+    def __call__(self, x: np.ndarray) -> np.ndarray:
+        return self.req.infer({0: x})[0]
+
+
+def export_onnx(weights, out: Path, imgsz: int = IMGSZ) -> Path:
+    """Ваги Ultralytics -> ONNX з сирим виходом (NMS поза графом), batch 1, статичний вхід."""
+    import shutil
+    from ultralytics import YOLO
+    out = Path(out)
+    if out.exists():
+        return out
+    work = out.parent / f"_export_{out.stem}"
+    work.mkdir(parents=True, exist_ok=True)
+    w = work / Path(weights).name
+    shutil.copy(weights, w)
+    f = YOLO(str(w)).export(format="onnx", imgsz=imgsz, batch=1, dynamic=False, simplify=True, device="cpu",
+                            verbose=False)
+    shutil.move(str(f), out)
+    shutil.rmtree(work, ignore_errors=True)
+    return out
+
+
+def make_backend(kind: str, model_path, threads: int | None = None):
+    if kind == "pytorch":
+        return TorchBackend(model_path, threads)
+    if kind == "onnxruntime":
+        return OrtBackend(model_path, threads)
+    if kind == "openvino":
+        return OvBackend(model_path, threads)
+    raise ValueError(f"невідомий рантайм {kind}")
+
+
+# ------------------------------------------------------------------ трекер
+def make_tracker(frame_rate: int = 30):
+    """ByteTrack з Ultralytics з параметрами заняття 17: update(det N x 6 у пікселях кадру, shape) -> треки.
+
+    Трек: x1, y1, x2, y2, id, score, cls, індекс детекції.
+    """
+    from ultralytics.engine.results import Boxes
+    from ultralytics.trackers.byte_tracker import BYTETracker
+    # у Ultralytics 8.4 трек живе без детекцій track_buffer кадрів, тож буфер = 1 с відео
+    tracker = BYTETracker(SimpleNamespace(track_high_thresh=0.25, track_low_thresh=0.1, new_track_thresh=0.25,
+                                          track_buffer=frame_rate, match_thresh=0.8, fuse_score=True))
+
+    def update(det: np.ndarray, shape) -> np.ndarray:
+        return tracker.update(Boxes(np.asarray(det, dtype=np.float32).reshape(-1, 6), shape[:2]))
+
+    return update
+
+
+# ------------------------------------------------------------------ прогін послідовності
+STAGES = ("read", "pre", "infer", "post", "track")
+
+
+def run_sequence(paths, backend, conf: float = 0.1, iou: float = 0.7, classes=None, frame_rate: int = 30):
+    """Кадри з диска -> треки. Повертає (треки по кадрах, час кожної стадії в мс по кадрах).
+
+    Трек кадру: масив M x 7 (x1, y1, x2, y2, id, score, cls) у пікселях кадру.
+    """
+    track = make_tracker(frame_rate)
+    lb = None
+    out, times = [], {k: np.zeros(len(paths)) for k in STAGES}
+    clock = time.perf_counter_ns
+    for i, p in enumerate(paths):
+        t0 = clock()
+        frame = cv2.imread(str(p))
+        t1 = clock()
+        if lb is None:
+            lb = Letterbox(frame.shape[1], frame.shape[0])
+        x = lb(frame)
+        t2 = clock()
+        y = backend(x)
+        t3 = clock()
+        det = decode(y, conf=conf, iou=iou, classes=classes)
+        det[:, :4] = lb.unmap(det[:, :4])
+        t4 = clock()
+        tr = track(det, frame.shape)
+        t5 = clock()
+        out.append(np.asarray(tr, dtype=np.float32).reshape(-1, 8)[:, :7])
+        for k, a, b in zip(STAGES, (t0, t1, t2, t3, t4), (t1, t2, t3, t4, t5)):
+            times[k][i] = (b - a) / 1e6
+    return out, times
+
+
+def summarize(ms: np.ndarray) -> dict:
+    a = np.asarray(ms, dtype=np.float64)
+    return {"p50": round(float(np.percentile(a, 50)), 3), "p99": round(float(np.percentile(a, 99)), 3),
+            "mean": round(float(a.mean()), 3), "n": int(len(a))}

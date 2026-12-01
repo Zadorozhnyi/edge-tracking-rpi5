@@ -1,0 +1,107 @@
+"""Детектор + ByteTrack на VisDrone-VID val: HOTA / MOTA / IDF1 (TrackEval) і час кожної стадії кадру.
+
+    .venv/bin/python scripts/track_eval.py --weights weights/yolo26n_visdrone.pt --backend pytorch --threads 4
+    .venv/bin/python scripts/track_eval.py --weights weights/yolo26n_visdrone.pt --backend openvino --threads 4
+
+Для onnxruntime / openvino модель береться з --model або експортується з --weights у weights/<ім'я>.onnx.
+Результат - results/track_<tag>.json.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import platform
+import sys
+import time
+from pathlib import Path
+
+import cv2
+import numpy as np
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+from edgetrack import mot_eval, pipeline, visdrone  # noqa: E402
+
+COCO_TO_MOT = (0, 2, 5, 7)   # person, car, bus, truck - лише щоб перевірити обв'язку на вагах COCO
+
+
+def device_name() -> str:
+    model = Path("/proc/device-tree/model")
+    if model.exists():
+        return model.read_text().strip("\x00\n")
+    for ln in Path("/proc/cpuinfo").read_text().splitlines():
+        if ln.startswith("model name"):
+            return ln.split(":", 1)[1].strip()
+    return platform.processor() or platform.machine()
+
+
+def versions() -> dict:
+    out = {"python": platform.python_version(), "opencv": cv2.__version__, "numpy": np.__version__}
+    for mod in ("torch", "ultralytics", "onnxruntime", "openvino"):
+        try:
+            out[mod] = __import__(mod).__version__
+        except ImportError:
+            pass
+    return out
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--weights", required=True, help="ваги Ultralytics (.pt)")
+    ap.add_argument("--backend", default="pytorch", choices=("pytorch", "onnxruntime", "openvino"))
+    ap.add_argument("--model", help="ONNX або OpenVINO IR для onnxruntime / openvino (інакше експорт з --weights)")
+    ap.add_argument("--threads", type=int, default=4)
+    ap.add_argument("--conf", type=float, default=0.1, help="поріг детектора: ByteTrack бере й слабкі бокси від 0.1")
+    ap.add_argument("--seqs", nargs="*", help="послідовності VID val (за замовчуванням усі)")
+    ap.add_argument("--max-frames", type=int, help="лише перші N кадрів кожної послідовності (швидка перевірка)")
+    ap.add_argument("--tag", help="назва прогону (за замовчуванням <ваги>_<рантайм>_t<потоки>)")
+    a = ap.parse_args()
+
+    weights = Path(a.weights)
+    tag = a.tag or f"{weights.stem}_{a.backend}_t{a.threads}"
+    model_path = weights
+    if a.backend != "pytorch":
+        model_path = Path(a.model) if a.model else pipeline.export_onnx(weights, ROOT / "weights" / f"{weights.stem}.onnx")
+    backend = pipeline.make_backend(a.backend, model_path, a.threads)
+
+    probe = backend(np.zeros((1, 3, pipeline.IMGSZ, pipeline.IMGSZ), np.float32))
+    nc = probe.shape[1] - 4
+    assert probe.ndim == 3 and nc in (10, 80), f"очікую сирий вихід 1 x (4 + nc) x A, маю {probe.shape}"
+    classes = visdrone.MOT_CLASSES if nc == 10 else COCO_TO_MOT
+
+    load1 = os.getloadavg()[0]
+    seqs = a.seqs or visdrone.sequences()
+    tracks, times, sizes = {}, {k: [] for k in pipeline.STAGES}, {}
+    t_all = time.perf_counter()
+    for s in seqs:
+        paths = visdrone.frame_paths(s)[:a.max_frames]
+        h, w = cv2.imread(str(paths[0])).shape[:2]
+        sizes[s] = (w, h)
+        tracks[s], tm = pipeline.run_sequence(paths, backend, conf=a.conf, classes=classes, frame_rate=visdrone.FPS)
+        for k in pipeline.STAGES:
+            times[k].append(tm[k])
+        print(f"{s}: {len(paths)} кадрів, кадр p50 {np.median(sum(tm.values())):.1f} мс", flush=True)
+    wall = time.perf_counter() - t_all
+
+    metrics = mot_eval.evaluate({tag: tracks}, ROOT / "runs" / "trackeval" / tag, sizes)[tag]
+    stage = {k: pipeline.summarize(np.concatenate(v)) for k, v in times.items()}
+    frame = np.concatenate([sum(t) for t in zip(*times.values())])
+    res = {
+        "tag": tag, "weights": weights.name, "model": Path(model_path).name, "backend": a.backend,
+        "threads": a.threads, "conf": a.conf, "classes_nc": nc, "seqs": seqs, "max_frames": a.max_frames,
+        "device": device_name(), "load1_at_start": round(load1, 2), "versions": versions(),
+        "tracking": metrics, "latency_ms": {**stage, "frame": pipeline.summarize(frame)},
+        "fps_p50": round(1000 / float(np.percentile(frame, 50)), 2), "wall_s": round(wall, 1),
+    }
+    out = ROOT / "results" / f"track_{tag}.json"
+    out.parent.mkdir(exist_ok=True)
+    out.write_text(json.dumps(res, indent=1, ensure_ascii=False) + "\n")
+    c = metrics["COMBINED_SEQ"]
+    print(f"{tag}: HOTA {c['HOTA']:.3f} (DetA {c['DetA']:.3f}, AssA {c['AssA']:.3f}), MOTA {c['MOTA']:.3f}, "
+          f"IDF1 {c['IDF1']:.3f}, IDSW {c['IDSW']} | кадр p50 {res['latency_ms']['frame']['p50']:.1f} мс, "
+          f"{res['fps_p50']} к/с -> {out.relative_to(ROOT)}")
+
+
+if __name__ == "__main__":
+    main()
