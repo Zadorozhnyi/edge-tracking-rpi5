@@ -126,7 +126,7 @@ class OvBackend:
 
 
 class NcnnBackend:
-    """NCNN на CPU (основний рантайм лектора на Raspberry Pi). Модель - тека експорту Ultralytics з model.ncnn.param
+    """NCNN на CPU (на Raspberry Pi його використовує заняття 17). Модель - тека експорту Ultralytics з model.ncnn.param
     і model.ncnn.bin; голова в ній уже з сирим виходом (NMS-free Ultralytics при експорті вимикає)."""
     name = "ncnn"
 

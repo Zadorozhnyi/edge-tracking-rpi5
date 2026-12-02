@@ -296,7 +296,7 @@ class AsyncTracker:
 def run_async(source: LatestSource, backend, names: dict, publisher, seconds: float, conf: float = 0.1, classes=None,
               scale: float = 0.5, frame_rate: int = 30) -> dict:
     """Відео з частотою джерела, детектор асинхронно. Статистика: к/с відео й детектора, затримка показу кадру,
-    вік треків на кадрі (на скільки кадрів позаду детекція, яку малюємо)."""
+    вік треків на кадрі (на скільки кадрів позаду детекція, яку малює головний цикл)."""
     worker = AsyncTracker(backend, conf, classes, frame_rate)
     last, stats = 0, {k: [] for k in ("e2e", "draw", "publish", "track_age_frames")}
     t0 = time.perf_counter()
