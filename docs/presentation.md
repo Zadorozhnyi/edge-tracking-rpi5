@@ -18,7 +18,7 @@
 - Метрики: mAP50-95 і recall < 32 px (DET val), HOTA / MOTA / IDF1 (VID val, TrackEval), к/с усього кадру, p50 / p99
   стадій, температура й троттлінг.
 
-## 3. Description (90 с)
+## 3. Description (80 с)
 
 - Пайплайн кадру: читання -> letterbox -> мережа -> NMS -> ByteTrack -> рамки -> x264 -> MediaMTX -> WebRTC.
 - Однаковий постпроцесинг для всіх рантаймів: PyTorch, ONNX Runtime, OpenVINO і NCNN дають ті самі треки, різниця лише

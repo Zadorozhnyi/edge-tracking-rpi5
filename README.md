@@ -247,8 +247,8 @@ third_party/mediamtx_arm64/mediamtx configs/mediamtx.yml &
   детекціями зсуваються за швидкістю треку) я метриками трекінгу не оцінював.
 - recall < 32 px - у пікселях входу мережі 640, ціль знайдено, якщо є бокс того самого класу з IoU від 0.5 (не
   обов'язково один до одного). CI - парний бутстреп на 200 повторів.
-- Протокол трекінгу: 5 класів VisDrone-MOT як один клас, тож числа напряму не порівнянні з офіційним VisDrone-MOT;
-  частоту кадрів VID val беру 30 к/с.
+- Протокол трекінгу: 5 класів VisDrone-MOT як один клас, тож числа напряму не порівнянні з офіційним VisDrone-MOT,
+  а частоту кадрів VID val беру 30 к/с.
 - mAP baseline на Pi окремо не міряв: це та сама модель у FP32, тож беру прогін з ноутбука. Точність NCNN, OpenVINO й
   ONNX Runtime INT8 міряв на самій Pi.
 
@@ -277,6 +277,12 @@ scripts/compare_det.py  різниця точності двох прогоні�
 scripts/check_runtimes.py  чи працюють усі варіанти моделі на пристрої
 scripts/live.py         живий режим: Latest(1), рамки треків, MJPEG або RTSP -> MediaMTX -> WebRTC
 requirements-rpi.txt    залежності для Raspberry Pi 5
+edgetrack/live.py       живий режим: джерело Latest(1), асинхронний детектор, MJPEG / RTSP
+edgetrack/thermal.py    температура, частота й троттлінг під час заміру
+scripts/pi_final.sh     підсумкові заміри на Pi (швидкість мережі й увесь кадр)
+scripts/health_log.sh   стан Pi раз на 5 с на карту (температура, частота, напруга)
+configs/mediamtx.yml    MediaMTX: RTSP на вході, WebRTC для браузера
+docs/                   архітектура й бюджет затримки, план і файл презентації
 scripts/bench.py        швидкість мережі раундами по черзі, прив'язка до фізичних ядер -> results/bench_*.json
 edgetrack/env.py        опис пристрою, версій і вибір різних фізичних ядер
 ```
