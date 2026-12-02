@@ -26,7 +26,7 @@ from edgetrack.thermal import ThermalLog  # noqa: E402
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--source", default=str(visdrone.VID / "sequences" / "uav0000268_05773_v"))
+    ap.add_argument("--source", default=str(visdrone.VID / "sequences" / "uav0000086_00000_v"))
     ap.add_argument("--fps", type=float, default=30.0, help="темп джерела-теки чи відеофайлу")
     ap.add_argument("--backend", default="openvino", choices=("pytorch", "onnxruntime", "openvino", "ncnn"))
     ap.add_argument("--model", required=True)

@@ -1,7 +1,7 @@
 """mAP і recall за розміром цілі для мого пайплайна (letterbox, рантайм, decode), а не для предиктора Ultralytics.
 
 Так оцінюється саме те, що поїде на плату. Зіставлення боксів і AP - як у валідаторі Ultralytics (match_predictions,
-ap_per_class), тож числа порівнянні з det_eval.py (різниця зіставлення - в четвертому знаку mAP). Різниці між двома моделями - з 95 % CI парного бутстрепу за кадрами,
+ap_per_class), тож числа порівнянні з det_eval.py (різниця зіставлення: mAP50-95 - у четвертому знаку, mAP50 - у третьому). Різниці між двома моделями - з 95 % CI парного бутстрепу за кадрами,
 як у занятті 16: ті самі перевибрані кадри для обох моделей.
 """
 from __future__ import annotations
@@ -27,7 +27,8 @@ def iou_matrix(a: np.ndarray, b: np.ndarray) -> np.ndarray:
 
 def match(gt_cls: np.ndarray, gt_box: np.ndarray, pred: np.ndarray) -> np.ndarray:
     """TP-матриця n_pred x 10 порогів IoU: зіставлення за IoU, як BaseValidator.match_predictions у старших версіях
-    Ultralytics. У 8.4.189 зіставлення жадібне за впевненістю, mAP від цього змінюється лише в четвертому знаку."""
+    Ultralytics. У 8.4.189 зіставлення жадібне за впевненістю: mAP50-95 від цього змінюється в четвертому знаку
+    (0.1512 -> 0.1513), mAP50 - у третьому (0.2704 -> 0.2712)."""
     correct = np.zeros((len(pred), len(IOUV)), bool)
     if not len(pred) or not len(gt_cls):
         return correct

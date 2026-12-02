@@ -24,7 +24,7 @@ PALETTE = [(56, 56, 255), (151, 157, 255), (31, 112, 255), (29, 178, 255), (49, 
 
 class LatestSource:
     """Читає кадри у фоновому потоці й тримає лише останній (Latest(1)). Тека кадрів і відеофайл програються з
-    частотою fps, як жива камера, а кадри, які детектор не встиг узяти, рахуються як викинуті."""
+    частотою fps, як жива камера, а кадри, які споживач (детектор у sync, показ у async) не встиг узяти, рахуються як викинуті."""
 
     def __init__(self, source: str, fps: float = 30.0, loop: bool = True):
         self.fps, self.loop = fps, loop
@@ -190,6 +190,7 @@ def run(source: LatestSource, backend, names: dict, publisher, seconds: float, c
     track = make_tracker(frame_rate)
     lb, last, stats = None, 0, {k: [] for k in ("e2e", "infer", "post", "track", "draw", "publish")}
     t0 = time.perf_counter()
+    p0 = max(source.produced - 1, 0)  # кадри до старту заміру не рахую, крім того, що вже чекає в буфері
     processed, fps_hist = 0, []
     while time.perf_counter() - t0 < seconds:
         got = source.latest(last)
@@ -210,7 +211,7 @@ def run(source: LatestSource, backend, names: dict, publisher, seconds: float, c
         fps_hist = [t for t in fps_hist if td - t < 1.0]
         e2e_ms = (td - t_cap) * 1000
         hud = (f"{len(fps_hist)} fps | e2e {e2e_ms:.0f} ms | tracks {len(tr)} | "
-               f"dropped {100 * (1 - (processed + 1) / max(source.produced, 1)):.0f}%")
+               f"dropped {100 * (1 - (processed + 1) / max(source.produced - p0, 1)):.0f}%")
         img = draw(frame, tr, names, hud, scale)
         te = time.perf_counter()
         try:
@@ -225,8 +226,8 @@ def run(source: LatestSource, backend, names: dict, publisher, seconds: float, c
     wall = time.perf_counter() - t0
     out = {k: {"p50": round(float(np.percentile(v, 50)), 2), "p99": round(float(np.percentile(v, 99)), 2)}
            for k, v in stats.items() if v}
-    out.update(processed=processed, produced=source.produced, seconds=round(wall, 1),
-               fps=round(processed / wall, 2), dropped_pct=round(100 * (1 - processed / max(source.produced, 1)), 1))
+    out.update(processed=processed, produced=source.produced - p0, seconds=round(wall, 1),
+               fps=round(processed / wall, 2), dropped_pct=round(100 * (1 - processed / max(source.produced - p0, 1)), 1))
     return out
 
 
@@ -304,6 +305,7 @@ def run_async(source: LatestSource, backend, names: dict, publisher, seconds: fl
     worker = AsyncTracker(backend, conf, classes, frame_rate)
     last, stats = 0, {k: [] for k in ("e2e", "draw", "publish", "track_age_frames")}
     t0 = time.perf_counter()
+    p0 = max(source.produced - 1, 0)  # кадри до старту заміру не рахую, крім того, що вже чекає в буфері
     shown, fps_hist = 0, []
     while time.perf_counter() - t0 < seconds:
         got = source.latest(last)
@@ -337,7 +339,7 @@ def run_async(source: LatestSource, backend, names: dict, publisher, seconds: fl
     if worker.times:
         out["detector_ms"] = {"p50": round(float(np.percentile(worker.times, 50)), 2),
                               "p99": round(float(np.percentile(worker.times, 99)), 2)}
-    out.update(shown=shown, produced=source.produced, seconds=round(wall, 1), fps=round(shown / wall, 2),
+    out.update(shown=shown, produced=source.produced - p0, seconds=round(wall, 1), fps=round(shown / wall, 2),
                detector_hz=round(worker.updates / wall, 2),
-               dropped_pct=round(100 * (1 - shown / max(source.produced, 1)), 1))
+               dropped_pct=round(100 * (1 - shown / max(source.produced - p0, 1)), 1))
     return out

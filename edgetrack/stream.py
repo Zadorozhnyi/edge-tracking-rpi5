@@ -77,4 +77,6 @@ def run_sequence(paths, backend, conf: float = 0.1, iou: float = 0.7, classes=No
         times["infer"][i], times["post"][i], times["track"][i] = (t1 - t0) / 1e6, (t2 - t1) / 1e6, (t3 - t2) / 1e6
         times["latency"][i] = (t3 - t_in) / 1e6
         t_prev = t3
+    if len(out) != n:
+        raise RuntimeError(f"потік читання віддав {len(out)} кадрів із {n}")
     return out, times, (clock() - t_start) / 1e9
