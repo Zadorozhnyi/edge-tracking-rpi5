@@ -39,7 +39,8 @@ def main():
     ap.add_argument("--tag", help="назва прогону (за замовчуванням <ваги>_<рантайм>_t<потоки>)")
     ap.add_argument("--pin", type=int, default=0, help="прив'язати процес до N різних фізичних ядер (0 - не прив'язувати)")
     ap.add_argument("--prefetch", type=int, default=0,
-                    help="читати й готувати кадри в окремому потоці, черга на N кадрів (0 - усе в одному потоці)")
+                    help="читати й готувати кадри в окремому потоці, черга на N кадрів (0 - усе в одному потоці); "
+                         "для заміру затримки - 1")
     a = ap.parse_args()
 
     cores = physical_cores(a.pin) if a.pin else sorted(os.sched_getaffinity(0))
@@ -78,6 +79,7 @@ def main():
         else:
             tracks[s], tm = pipeline.run_sequence(paths, backend, conf=a.conf, classes=classes, frame_rate=visdrone.FPS)
             tm["frame"] = sum(tm[k] for k in pipeline.STAGES)
+            tm["latency"] = tm["frame"]        # без потоку читання кадр обробляється від початку до кінця сам
             dur = float(tm["frame"].sum()) / 1000
         for k, v in tm.items():
             times.setdefault(k, []).append(v)
