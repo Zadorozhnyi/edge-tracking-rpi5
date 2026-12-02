@@ -64,6 +64,9 @@ def main():
                      f"{fmt(c.get('IDF1'), '.3f')} | {fmt(fps, '.1f')} | {fmt(net, '.1f')} | "
                      f"{fmt(speed, '.2f') + ' x' if speed else ''} |")
     text = "\n".join(lines) + "\n"
+    text += ("\nmAP50-95 і recall < 32 px - мого пайплайна на DET val; HOTA й IDF1 - на VID val; к/с - увесь кадр (читання, "
+             "letterbox, мережа, NMS, ByteTrack), середнє по послідовностях; мережа p50 - окремий замір лише мережі на "
+             "4 потоках, раунди по черзі; прискорення - к/с до baseline того самого пристрою.\n")
     if notes:
         text += "\n" + "\n".join(f"- {n}" for n in notes) + "\n"
     (RES / "summary.md").write_text(text)
