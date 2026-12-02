@@ -38,7 +38,7 @@ def main():
     ap.add_argument("--width", type=int, default=960, help="ширина кадру трансляції (кадри VisDrone бувають 4K)")
     ap.add_argument("--seconds", type=float, default=60)
     ap.add_argument("--mode", default="sync", choices=("sync", "async"),
-                    help="sync - кадр показується після своєї детекції; async - відео з частотою джерела, детектор окремо")
+                    help="sync - кадр показується після своєї детекції, async - відео з частотою джерела, детектор окремо")
     ap.add_argument("--encoder-threads", type=int, default=1)
     ap.add_argument("--tag")
     a = ap.parse_args()
