@@ -1,0 +1,60 @@
+{
+ "onnxruntime": "1.32.0",
+ "graph_optimization": "ORT_ENABLE_ALL, CPUExecutionProvider",
+ "fp32": {
+  "Conv": 102,
+  "QLinearConv": 0,
+  "QuantizeLinear": 0,
+  "DequantizeLinear": 0,
+  "Sigmoid": 1,
+  "Mul": 1,
+  "QLinearSigmoid": 0,
+  "QLinearMul": 0,
+  "Add": 22,
+  "QLinearAdd": 0,
+  "Concat": 23,
+  "QLinearConcat": 0
+ },
+ "conv": {
+  "Conv": 6,
+  "QLinearConv": 96,
+  "QuantizeLinear": 85,
+  "DequantizeLinear": 208,
+  "Sigmoid": 88,
+  "Mul": 88,
+  "QLinearSigmoid": 0,
+  "QLinearMul": 0,
+  "Add": 20,
+  "QLinearAdd": 2,
+  "Concat": 22,
+  "QLinearConcat": 1
+ },
+ "silu": {
+  "Conv": 6,
+  "QLinearConv": 96,
+  "QuantizeLinear": 32,
+  "DequantizeLinear": 61,
+  "Sigmoid": 1,
+  "Mul": 1,
+  "QLinearSigmoid": 87,
+  "QLinearMul": 87,
+  "Add": 13,
+  "QLinearAdd": 9,
+  "Concat": 20,
+  "QLinearConcat": 3
+ },
+ "full": {
+  "Conv": 6,
+  "QLinearConv": 96,
+  "QuantizeLinear": 23,
+  "DequantizeLinear": 17,
+  "Sigmoid": 1,
+  "Mul": 1,
+  "QLinearSigmoid": 87,
+  "QLinearMul": 87,
+  "Add": 2,
+  "QLinearAdd": 20,
+  "Concat": 4,
+  "QLinearConcat": 19
+ }
+}

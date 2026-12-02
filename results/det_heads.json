@@ -1,0 +1,22 @@
+{
+ "weights": "yolo26n_visdrone.pt",
+ "split": "VisDrone2019-DET val",
+ "conf": 0.001,
+ "iou": 0.7,
+ "max_det": 1000,
+ "single_label_nms": {
+  "map50_95": 0.1512,
+  "map50": 0.2704,
+  "recall_lt32_conf025": 0.3807
+ },
+ "multi_label_nms": {
+  "map50_95": 0.1658,
+  "map50": 0.3026,
+  "recall_lt32_conf025": 0.3828
+ },
+ "nms_free_top1000": {
+  "map50_95": 0.1602,
+  "map50": 0.2949,
+  "recall_lt32_conf025": 0.3408
+ }
+}

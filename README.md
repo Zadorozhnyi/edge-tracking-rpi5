@@ -16,8 +16,9 @@ Baseline - той самий донавчений детектор у PyTorch FP
 - **Детекція** на VisDrone2019-DET val (548 кадрів): mAP50-95, mAP50, recall об'єктів < 32 px.
 - **Трекінг** на VisDrone2019-VID val (7 послідовностей, 2846 кадрів): HOTA з розкладом на DetA і AssA, MOTA, IDF1
   (TrackEval).
-- **Швидкість**: p50 і p99 кожної стадії кадру (читання, препроцесинг, інференс, постпроцесинг, трекер) і FPS кінця в
-  кінець, раунди по черзі, як у заняттях 15-17. На Pi ще температура, частота і прапорці троттлінгу.
+- **Швидкість**: p50 і p99 кожної стадії кадру (читання, препроцесинг, інференс, постпроцесинг, трекер) і к/с кінця в
+  кінець за один прохід по всьому VID val; швидкість самої мережі - окремо, раундами по черзі, як у заняттях 15-17.
+  На Pi ще температура, частота і прапорці троттлінгу.
 
 ## План
 
@@ -62,9 +63,10 @@ mAP50-95 і recall < 32 px - мого пайплайна на DET val; HOTA й I
 | 0.164 | 0.302 | 0.286 | 0.666 | 0.378 |
 
 92 % цілей у val менші за 32 px, 70 % - менші за 16 px, тож саме найдрібніші цілі - головне слабке місце, і кожне
-прискорення перевіряю насамперед на них. `max_det` 1000, бо на щільних кадрах VisDrone дефолтні 300 боксів (Ultralytics
-піднімає їх до 317) відрізають правильні детекції: з ними mAP50-95 0.160 і mAP50 0.291, а з 1000 - ті самі 0.164 і 0.302,
-що показав валідатор під час навчання. Навчання вийшло на плато: епохи 30-40 додали лише 0.002 mAP50-95.
+прискорення перевіряю насамперед на них. `max_det` 1000, бо на щільних кадрах VisDrone дефолтних 300 боксів
+замало: у val на кадрі буває до 317 цілей. Ultralytics сам піднімає ліміт до 317, і з ним mAP50-95 0.160, mAP50 0.291
+(`results/det_yolo26n_visdrone_maxdet300.json`), а з 1000 - 0.164 і 0.302. Навчання вийшло на плато: на валідації під
+час навчання епохи 30-40 додали лише 0.002 mAP50-95 (`results/train_yolo26n_visdrone.csv`).
 
 Трекінг, VisDrone2019-VID val (7 послідовностей, 2846 кадрів), ByteTrack, ноутбук i7-1260P, 4 потоки
 (`results/track_*.json`):
@@ -78,22 +80,22 @@ mAP50-95 і recall < 32 px - мого пайплайна на DET val; HOTA й I
 Якість трекінгу на всіх трьох рантаймах однакова, змінюється лише швидкість. Решта кадру поза мережею - близько 30 мс:
 читання JPEG з диска 19 мс, letterbox 5 мс, NMS 1 мс, ByteTrack 3.5 мс. На OpenVINO це вже майже половина кадру, тож
 далі, крім самої мережі, читання кадру треба винести в окремий потік. Це один прохід по всіх кадрах, а не раунди по
-черзі, тож для підсумкової таблиці швидкість переміряю за протоколом занять 15-17.
+черзі, тому швидкість самої мережі я окремо міряю раундами за протоколом занять 15-17 (`scripts/bench.py`, нижче).
 
 ### Два mAP: як у Ultralytics і як у пайплайні
 
 Валідатор Ultralytics рахує mAP у режимі multi-label: один якір може дати бокси кількох класів. Трекер так не працює,
 у нього один клас на бокс. На тому самому виході мережі multi-label NMS дає mAP50-95 0.166 і mAP50 0.303, а мій
-пайплайн з одним класом на бокс - 0.151 і 0.270 (`results/detp_fp32.json`), recall < 32 px майже однаковий (0.383 і
-0.381). Для порівняння з курсом і статтями наводжу mAP Ultralytics, а FP32 з INT8 порівнюю за mAP пайплайна.
-NMS-free голова YOLO26 (top-1000) дає 0.160 mAP50-95, але recall < 32 px лише 0.341 проти 0.381, тож поки лишаю
-голову з NMS: вона краща на дрібних цілях.
+пайплайн з одним класом на бокс - 0.151 і 0.270, recall < 32 px майже однаковий (0.383 і 0.381,
+`results/det_heads.json`, `results/detp_fp32.json`). Для порівняння з курсом і статтями наводжу mAP Ultralytics, а FP32 з INT8 порівнюю за mAP пайплайна.
+NMS-free голова YOLO26 (top-1000) дає 0.160 mAP50-95, але recall < 32 px лише 0.341 проти 0.381 (там само), тож
+лишаю голову з NMS: вона краща на дрібних цілях, а сам NMS займає близько 1 мс.
 
 ### INT8 на ноутбуці
 
 Калібрування - 128 кадрів MDMT (інший датасет з дрона, не перетинається з DET val і VID val), рецепт заняття 16:
 квантую лише згортки, ваги int8 per-channel, 6 вихідних згорток голови у float. Для ONNX Runtime активації u8: тоді
-він зливає всі 96 int8-згорток у QLinearConv, а зі знаковими int8 рахував би їх у float. Різниці - до FP32 з 95 % CI
+він зливає всі 96 int8-згорток у QLinearConv (`results/ort_ops.json`), а зі знаковими int8 рахував би їх у float. Різниці - до FP32 з 95 % CI
 парного бутстрепу за кадрами (`results/detp_*.json`, `results/track_*int8*.json`):
 
 | Варіант | mAP50-95 | різниця mAP, п.п. | recall < 32 px | різниця recall < 32, п.п. | HOTA | MOTA | IDF1 |
@@ -124,7 +126,7 @@ OpenVINO INT8 у 3.5 раза швидший за baseline, але ціною re
 прискорюється від потоків у 3.2 раза, INT8 лише у 2. Причина - SiLU у float між int8-згортками: у графі після
 оптимізацій ONNX Runtime лишаються 88 Sigmoid і 88 Mul у float і сотні Q/DQ навколо них. Якщо квантувати й SiLU
 (`scripts/quantize.py --ort-mode silu`), а потім ще Add і Concat (`--ort-mode full`), Q/DQ майже зникають
-(`results/bench_laptop_ortmodes_t*.json`, `results/detp_int8_ort_*.json`):
+(`results/bench_laptop_ortmodes_t*.json`, `results/detp_int8_ort_*.json`, вузли графа - `results/ort_ops.json`):
 
 | ONNX Runtime INT8 | що в int8 після оптимізацій | 1 потік p50, мс | 4 потоки p50, мс | різниця mAP, п.п. | різниця recall < 32, п.п. |
 |---|---|---|---|---|---|
@@ -266,30 +268,36 @@ third_party/mediamtx_arm64/mediamtx configs/mediamtx.yml &
 ## Структура
 
 ```
-colab/                  ноутбук донавчання детектора в Colab
-edgetrack/visdrone.py   кадри й розмітка VisDrone, DET val у форматі YOLO
-edgetrack/pipeline.py   стадії кадру: letterbox, рантайм, декодування і NMS, ByteTrack, замір кожної стадії
-edgetrack/mot_eval.py   HOTA / MOTA / IDF1 через TrackEval за протоколом VisDrone-MOT
-scripts/track_eval.py   детектор + трекер на VID val: метрики трекінгу і час стадій -> results/track_*.json
-scripts/det_eval.py     mAP і recall за розміром цілі на DET val -> results/det_*.json
-scripts/check_eval.py   перевірка протоколу: розмітка, подана як вихід трекера, дає 1.0
+edgetrack/visdrone.py     кадри й розмітка VisDrone, DET val у форматі YOLO
+edgetrack/pipeline.py     стадії кадру: letterbox, рантайм, декодування і NMS, ByteTrack, замір кожної стадії
+edgetrack/stream.py       читання й letterbox кадрів в окремому потоці, справжня затримка кадру
+edgetrack/mot_eval.py     HOTA / MOTA / IDF1 через TrackEval за протоколом VisDrone-MOT
 edgetrack/det_metrics.py  mAP і recall за розміром для мого пайплайна, парний бутстреп за кадрами
-edgetrack/stream.py     читання й letterbox кадрів в окремому потоці
-scripts/det_pipeline.py mAP пайплайна і різниця до опорної моделі з 95 % CI -> results/detp_*.json
-scripts/quantize.py     INT8: ONNX Runtime (QDQ, активації u8) і OpenVINO (NNCF), калібрування на MDMT
+edgetrack/live.py         живий режим: джерело Latest(1), асинхронний детектор, MJPEG / RTSP
+edgetrack/thermal.py      температура, частота й троттлінг під час заміру
+edgetrack/env.py          опис пристрою, версій і вибір різних фізичних ядер
+
+scripts/check_eval.py     перевірка протоколу трекінгу: розмітка, подана як вихід трекера, дає 1.0
+scripts/det_eval.py       mAP валідатора Ultralytics і recall за розміром цілі -> results/det_*.json
+scripts/det_pipeline.py   mAP пайплайна і різниця до опорної моделі з 95 % CI -> results/detp_*.json
+scripts/det_heads.py      single-label, multi-label і NMS-free на тому самому виході мережі -> results/det_heads.json
+scripts/compare_det.py    різниця точності двох прогонів з CI (детекції з Pi, бутстреп на ноутбуці)
+scripts/quantize.py       INT8: ONNX Runtime (QDQ, активації u8) і OpenVINO (NNCF), калібрування на MDMT
 scripts/quantize_ncnn.py  INT8 для NCNN (ncnn2table + ncnn2int8), ті самі кадри MDMT
-scripts/compare_det.py  різниця точності двох прогонів з CI (детекції з Pi, бутстреп на ноутбуці)
-scripts/check_runtimes.py  чи працюють усі варіанти моделі на пристрої
-scripts/live.py         живий режим: Latest(1), рамки треків, MJPEG або RTSP -> MediaMTX -> WebRTC
-requirements-rpi.txt    залежності для Raspberry Pi 5
-edgetrack/live.py       живий режим: джерело Latest(1), асинхронний детектор, MJPEG / RTSP
-edgetrack/thermal.py    температура, частота й троттлінг під час заміру
-scripts/pi_final.sh     підсумкові заміри на Pi (швидкість мережі й увесь кадр)
-scripts/health_log.sh   стан Pi раз на 5 с на карту (температура, частота, напруга)
-configs/mediamtx.yml    MediaMTX: RTSP на вході, WebRTC для браузера
-docs/                   архітектура й бюджет затримки, план і файл презентації
-scripts/bench.py        швидкість мережі раундами по черзі, прив'язка до фізичних ядер -> results/bench_*.json
-edgetrack/env.py        опис пристрою, версій і вибір різних фізичних ядер
+scripts/count_ops.py      вузли графа ONNX Runtime після оптимізацій для кожного режиму INT8 -> results/ort_ops.json
+scripts/check_runtimes.py чи працюють усі варіанти моделі на пристрої
+scripts/bench.py          швидкість мережі раундами по черзі, прив'язка до фізичних ядер -> results/bench_*.json
+scripts/track_eval.py     детектор + трекер на VID val: метрики трекінгу, час стадій і затримка -> results/track_*.json
+scripts/summary.py        підсумкова таблиця -> results/summary.md і блок у README
+scripts/live.py           живий режим: Latest(1), рамки треків, MJPEG або RTSP -> MediaMTX -> WebRTC
+scripts/pi_final.sh       підсумкові заміри на Pi (швидкість мережі й увесь кадр)
+scripts/health_log.sh     стан Pi раз на 5 с на карту (температура, частота, напруга)
+
+colab/                    ноутбук донавчання детектора в Colab
+configs/mediamtx.yml      MediaMTX: RTSP на вході, WebRTC для браузера
+docs/                     архітектура й бюджет затримки, план і файл презентації
+results/                  усі заміри в JSON, криві навчання (train_*.csv), лог здоров'я Pi
+requirements.txt          залежності для ноутбука, requirements-rpi.txt - для Raspberry Pi 5
 ```
 
 Детектор віддає сирий вихід (NMS поза графом), а декодування і NMS однакові для всіх рантаймів. PyTorch, ONNX Runtime і
@@ -301,9 +309,9 @@ OpenVINO дають практично ті самі треки: HOTA на VID v
 зонах ігнорування - відволікачі: бокс трекера, що збігся з ними або має центр у зоні ігнорування, не рахується ні як
 TP, ні як FP.
 
-## Встановлення (ноутбук)
+## Встановлення
 
-Потрібен Python 3.11 (не rc: torch 2.14 вимагає `sys.get_int_max_str_digits`).
+Ноутбук: потрібен Python 3.11 (не rc: torch 2.14 вимагає `sys.get_int_max_str_digits`).
 
 ```bash
 python3.11 -m venv .venv
@@ -311,15 +319,46 @@ python3.11 -m venv .venv
 .venv/bin/python scripts/check_eval.py
 ```
 
-## Запуск
+Raspberry Pi 5 - розділ "Демо на Raspberry Pi 5" вище. Для трансляції на Pi потрібен `ffmpeg` (`sudo apt install ffmpeg`).
+
+## Дані й ваги
+
+Дані качаю скриптами репозиторію курсу (`UA_COMPUTER-VISION-ADVANCED`), потім даю посилання в `data/`:
 
 ```bash
-.venv/bin/python scripts/det_eval.py --model weights/yolo26n_visdrone.pt
-.venv/bin/python scripts/track_eval.py --weights weights/yolo26n_visdrone.pt --backend pytorch --threads 4
-.venv/bin/python scripts/track_eval.py --weights weights/yolo26n_visdrone.pt --backend openvino --threads 4
+# у репозиторії курсу
+python tools/fetch_visdrone.py --dataset visdrone-vid --splits val    # VID val: 7 послідовностей
+python tools/fetch_visdrone.py --dataset visdrone-det                 # DET val: 548 кадрів
+python tools/fetch_mdmt.py                                            # MDMT: кадри для калібрування INT8
+# у цьому репозиторії
+ln -s <курс>/artifacts/visdrone data/visdrone
+ln -s <курс>/artifacts/mdmt data/mdmt
 ```
 
-## Дані
+Інший корінь можна задати змінними `VISDRONE_ROOT` і `MDMT_ROOT`. Ваги, дані й проміжні моделі в git не йдуть.
+Донавчені ваги й готові моделі (ONNX, INT8, NCNN) - у релізі `v1.0` цього репозиторію, їх треба розпакувати в
+`weights/`. Ваги можна й донавчити заново ноутбуком `colab/` (40 епох, Colab T4, близько 1.6 години). ONNX і NCNN
+`track_eval.py` експортує сам, якщо не задано `--model`. Для NCNN INT8 потрібні інструменти ncnn 20261020
+(`ncnn2table`, `ncnn2int8`): тека з релізу ncnn у `third_party/ncnn/` або шлях у змінній `NCNN_TOOLS`.
 
-VisDrone2019 DET val і VID val - скриптом курсу `tools/fetch_visdrone.py`, корінь даних - змінна `VISDRONE_ROOT`
-(за замовчуванням `data/visdrone`). Ваги, дані й проміжні моделі в git не йдуть.
+## Відтворення результатів
+
+Усі команди - з кореня репозиторію через `.venv/bin/python`. Кожен результат лягає в `results/`, таблиці README
+зібрані з цих файлів.
+
+| Що | Команда | Файл |
+|---|---|---|
+| перевірка протоколу трекінгу | `scripts/check_eval.py` | вивід: 1.0 |
+| mAP валідатора Ultralytics | `scripts/det_eval.py --model weights/yolo26n_visdrone.pt` (і `--max-det 300`) | `det_yolo26n_visdrone*.json` |
+| mAP пайплайна FP32 | `scripts/det_pipeline.py --backend pytorch --model weights/yolo26n_visdrone.pt --tag fp32` | `detp_fp32.json` |
+| single- і multi-label NMS, NMS-free | `scripts/det_heads.py` | `det_heads.json` |
+| моделі INT8 | `scripts/quantize.py --ort-mode full`, `scripts/quantize_ncnn.py --method percentile` | `quant_*.json` |
+| точність INT8 з CI | `scripts/det_pipeline.py --backend onnxruntime --model weights/yolo26n_visdrone.int8_ort_full.onnx --tag int8_ort_full --ref fp32` | `detp_int8_*.json` |
+| вузли графа INT8 | `scripts/count_ops.py` | `ort_ops.json` |
+| швидкість мережі | `scripts/bench.py --threads 4 --tag laptop_all_t4 fp32_pt=pytorch:weights/yolo26n_visdrone.pt ...` | `bench_*.json` |
+| увесь кадр і трекінг | `scripts/track_eval.py --weights weights/yolo26n_visdrone.pt --backend onnxruntime --model weights/yolo26n_visdrone.int8_ort_full.onnx --threads 3 --prefetch 4 --pin 4 --tag e2e_int8_ort_full_t3_pf4` | `track_*.json` |
+| точність на Pi | на Pi `scripts/det_pipeline.py --backend ncnn --model weights/yolo26n_visdrone_ncnn_model --tag pi_ncnn`, потім `runs/det_items/pi_ncnn.npz` на ноутбук і `scripts/compare_det.py --ref fp32 --test pi_ncnn` | `detp_pi_*.json` |
+| підсумкові заміри на Pi | на Pi `scripts/pi_final.sh pi_cooler` | `bench_pi_cooler_t4.json`, `track_pi_cooler_*.json` |
+| затримка кадру на Pi | на Pi `scripts/track_eval.py ... --backend ncnn --threads 3 --prefetch 1 --tag pi_cooler_e2e_ncnn_t3_pf1` | `track_pi_cooler_e2e_ncnn_t3_pf1.json` |
+| живе демо | на Pi `scripts/live.py ... --mode async --out rtsp --seconds 120 --tag pi_demo_async` | `live_pi_demo_async.json` |
+| підсумкова таблиця | `scripts/summary.py` | `summary.md` і блок у README |
