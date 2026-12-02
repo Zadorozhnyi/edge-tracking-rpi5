@@ -1,0 +1,50 @@
+{
+ "tag": "pi_int8_ort_full",
+ "backend": "onnxruntime",
+ "model": "yolo26n_visdrone.int8_ort_full.onnx",
+ "conf": 0.001,
+ "max_det": 1000,
+ "map50_95": 0.1451,
+ "map50": 0.2623,
+ "recall_by_size_conf025": {
+  "tiny": {
+   "recall": 0.2815,
+   "found": 7632,
+   "n_gt": 27108
+  },
+  "small": {
+   "recall": 0.6637,
+   "found": 5787,
+   "n_gt": 8719
+  },
+  "medium": {
+   "recall": 0.8347,
+   "found": 2418,
+   "n_gt": 2897
+  },
+  "large": {
+   "recall": 0.6857,
+   "found": 24,
+   "n_gt": 35
+  },
+  "lt32": {
+   "recall": 0.3745,
+   "found": 13419,
+   "n_gt": 35827
+  }
+ },
+ "wall_s": 71.8,
+ "vs_fp32": {
+  "d_map50_95": -0.0061,
+  "d_map50_95_ci": [
+   -0.0078,
+   -0.0043
+  ],
+  "d_recall_lt32": -0.0061,
+  "d_recall_lt32_ci": [
+   -0.0083,
+   -0.0037
+  ],
+  "n_boot": 200
+ }
+}
