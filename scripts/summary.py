@@ -3,7 +3,8 @@
     .venv/bin/python scripts/summary.py
 
 Рядки описано нижче: для кожного варіанта - звідки брати точність детекції (det_pipeline / compare_det), трекінг і
-швидкість усього кадру (track_eval), швидкість мережі (bench). Прискорення рахую до baseline того самого пристрою.
+швидкість усього кадру (track_eval), швидкість мережі (bench, для всіх варіантів пристрою - з того самого заміру).
+Прискорення рахую до baseline того самого пристрою.
 """
 from __future__ import annotations
 
@@ -25,9 +26,9 @@ ROWS = [
     ("Raspberry Pi 5, без кулера", "PyTorch FP32, 4 потоки (baseline)", "fp32", "track_pi_e2e_sub150_fp32_pt_t4_pf0",
      ("bench_pi_nocooler_t4", "fp32_pt")),
     ("Raspberry Pi 5, без кулера", "ONNX Runtime INT8, 4 потоки", "pi_int8_ort_full", None,
-     ("bench_pi_nocooler_ncnn_int8_t4", "int8_ort_full")),
+     ("bench_pi_nocooler_t4", "int8_ort_full")),
     ("Raspberry Pi 5, без кулера", "NCNN FP16, 3 + потік читання", "pi_ncnn", "track_pi_e2e_sub150_ncnn_t3_pf4",
-     ("bench_pi_nocooler_ncnn_int8_t4", "ncnn")),
+     ("bench_pi_nocooler_t4", "ncnn")),
 ]
 
 START, END = "<!-- summary:start -->", "<!-- summary:end -->"
