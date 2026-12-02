@@ -173,7 +173,10 @@ class RtspPublisher:
         self.p.stdin.write(img.tobytes())
 
     def close(self):
-        self.p.stdin.close()
+        try:
+            self.p.stdin.close()
+        except (BrokenPipeError, ConnectionResetError):
+            pass
         self.p.wait(timeout=10)
 
 
@@ -206,7 +209,10 @@ def run(source: LatestSource, backend, names: dict, publisher, seconds: float, c
                f"dropped {100 * (1 - (processed + 1) / max(source.produced, 1)):.0f}%")
         img = draw(frame, tr, names, hud, scale)
         te = time.perf_counter()
-        publisher.publish(img)
+        try:
+            publisher.publish(img)
+        except (BrokenPipeError, ConnectionResetError):
+            break                                   # приймач зник (MediaMTX чи браузер) - статистику все одно пишу
         tf = time.perf_counter()
         for k, v in (("e2e", (tf - t_cap)), ("infer", tb - ta), ("post", tc - tb), ("track", td - tc),
                      ("draw", te - td), ("publish", tf - te)):
@@ -310,7 +316,10 @@ def run_async(source: LatestSource, backend, names: dict, publisher, seconds: fl
         hud = f"video {len(fps_hist)} fps | detector {det_fps:.1f} Hz | tracks {len(tr)} | track age {age} fr"
         img = draw(frame, tr, names, hud, scale)
         tb = time.perf_counter()
-        publisher.publish(img)
+        try:
+            publisher.publish(img)
+        except (BrokenPipeError, ConnectionResetError):
+            break
         tc = time.perf_counter()
         for k, v in (("e2e", (tc - t_cap) * 1000), ("draw", (tb - ta) * 1000), ("publish", (tc - tb) * 1000),
                      ("track_age_frames", age)):
