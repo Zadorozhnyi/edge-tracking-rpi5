@@ -148,18 +148,24 @@ class MjpegServer:
 
 
 class RtspPublisher:
-    """Кадри BGR -> ffmpeg (libx264, ultrafast, zerolatency, intra-refresh замість періодичних IDR) -> RTSP.
+    """Кадри BGR -> ffmpeg (libx264, ultrafast, zerolatency) -> RTSP, звідки MediaMTX віддає потік браузеру по WebRTC:
+    http://<host>:8889/<path>.
 
-    MediaMTX приймає RTSP на 8554 і віддає той самий потік браузеру по WebRTC: http://<host>:8889/<path>.
-    Intra-refresh - як у занятті 10: без великих I-кадрів затримка кадру рівна, а не з піками кожні GOP кадрів.
+    Ключовий кадр (IDR) - раз на секунду: браузер, що під'єднався посеред потоку, починає показ лише з IDR. Intra-refresh
+    з заняття 10 вирівнює затримку, але IDR тоді немає зовсім, і WebRTC-переглядач чекає нескінченно (ffprobe такий
+    потік читає, браузер - ні). Мітки часу беру з годинника, а не з номера кадру: пристрій видає менше кадрів, ніж fps
+    джерела, і з мітками "по 30 к/с" браузер програвав би потік не в тому темпі.
     """
 
     def __init__(self, width: int, height: int, fps: float, url: str = "rtsp://127.0.0.1:8554/edge",
-                 bitrate: str = "2M"):
-        cmd = ["ffmpeg", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "bgr24", "-s", f"{width}x{height}",
-               "-r", str(fps), "-i", "-", "-c:v", "libx264", "-preset", "ultrafast", "-tune", "zerolatency",
-               "-b:v", bitrate, "-maxrate", bitrate, "-bufsize", bitrate, "-pix_fmt", "yuv420p",
-               "-x264-params", f"keyint={int(fps * 2)}:intra-refresh=1", "-f", "rtsp", "-rtsp_transport", "tcp", url]
+                 bitrate: str = "2M", intra_refresh: bool = False):
+        gop = ["-x264-params", f"keyint={int(fps * 2)}:intra-refresh=1"] if intra_refresh else \
+              ["-force_key_frames", "expr:gte(t,n_forced*1)"]
+        cmd = ["ffmpeg", "-loglevel", "error", "-use_wallclock_as_timestamps", "1",
+               "-f", "rawvideo", "-pix_fmt", "bgr24", "-s", f"{width}x{height}", "-i", "-",
+               "-c:v", "libx264", "-preset", "ultrafast", "-tune", "zerolatency", "-b:v", bitrate, "-maxrate", bitrate,
+               "-bufsize", bitrate, "-pix_fmt", "yuv420p", *gop, "-fps_mode", "passthrough",
+               "-f", "rtsp", "-rtsp_transport", "tcp", url]
         self.p = subprocess.Popen(cmd, stdin=subprocess.PIPE)
 
     def publish(self, img: np.ndarray):
