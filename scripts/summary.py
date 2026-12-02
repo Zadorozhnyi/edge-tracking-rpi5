@@ -23,12 +23,13 @@ ROWS = [
      ("bench_laptop_all_t4", "int8_ort_full")),
     ("ноутбук i7-1260P", "OpenVINO INT8, 3 + потік читання", "int8_ov", "track_e2e_int8_ov_t3_pf4",
      ("bench_laptop_all_t4", "int8_ov")),
-    ("Raspberry Pi 5, без кулера", "PyTorch FP32, 4 потоки (baseline)", "fp32", "track_pi_e2e_sub150_fp32_pt_t4_pf0",
-     ("bench_pi_nocooler_t4", "fp32_pt")),
-    ("Raspberry Pi 5, без кулера", "ONNX Runtime INT8, 4 потоки", "pi_int8_ort_full", None,
-     ("bench_pi_nocooler_t4", "int8_ort_full")),
-    ("Raspberry Pi 5, без кулера", "NCNN FP16, 3 + потік читання", "pi_ncnn", "track_pi_e2e_sub150_ncnn_t3_pf4",
-     ("bench_pi_nocooler_t4", "ncnn")),
+    ("Raspberry Pi 5, вентилятор", "PyTorch FP32, 4 потоки (baseline)", "fp32", "track_pi_fan_e2e_fp32_pt_t4_pf0",
+     ("bench_pi_fan_t4", "fp32_pt")),
+    ("Raspberry Pi 5, вентилятор", "ONNX Runtime INT8, 4 потоки", "pi_int8_ort_full", None,
+     ("bench_pi_fan_t4", "int8_ort_full")),
+    ("Raspberry Pi 5, вентилятор", "OpenVINO FP16, 4 потоки", "pi_ov", None, ("bench_pi_fan_t4", "ov")),
+    ("Raspberry Pi 5, вентилятор", "NCNN FP16, 3 + потік читання", "pi_ncnn", "track_pi_fan_e2e_ncnn_t3_pf4",
+     ("bench_pi_fan_t4", "ncnn")),
 ]
 
 START, END = "<!-- summary:start -->", "<!-- summary:end -->"

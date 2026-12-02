@@ -37,6 +37,9 @@ def main():
     ap.add_argument("--rtsp", default="rtsp://127.0.0.1:8554/edge")
     ap.add_argument("--width", type=int, default=960, help="ширина кадру трансляції (кадри VisDrone бувають 4K)")
     ap.add_argument("--seconds", type=float, default=60)
+    ap.add_argument("--mode", default="sync", choices=("sync", "async"),
+                    help="sync - кадр показується після своєї детекції; async - відео з частотою джерела, детектор окремо")
+    ap.add_argument("--encoder-threads", type=int, default=1)
     ap.add_argument("--tag")
     a = ap.parse_args()
 
@@ -52,22 +55,25 @@ def main():
         pub = live.MjpegServer(a.port)
         print(f"браузер: http://<адреса цього пристрою>:{a.port}/", flush=True)
     else:
-        pub = live.RtspPublisher(ow, oh, a.fps, a.rtsp)
+        pub = live.RtspPublisher(ow, oh, a.fps, a.rtsp, threads=a.encoder_threads)
         print(f"браузер (WebRTC через MediaMTX): http://<адреса цього пристрою>:8889/{a.rtsp.rsplit('/', 1)[-1]}",
               flush=True)
     names = dict(enumerate(visdrone.NAMES))
     with ThermalLog() as tl:
-        stats = live.run(src, backend, names, pub, a.seconds, classes=visdrone.MOT_CLASSES, scale=scale)
+        run = live.run_async if a.mode == "async" else live.run
+        stats = run(src, backend, names, pub, a.seconds, classes=visdrone.MOT_CLASSES, scale=scale)
     pub.close()
-    tag = a.tag or f"{a.backend}_t{a.threads}_{a.out}"
+    tag = a.tag or f"{a.backend}_t{a.threads}_{a.out}_{a.mode}"
     res = {"tag": tag, "device": device_name(), "backend": a.backend, "model": Path(a.model).name,
-           "threads": a.threads, "source": Path(a.source).name, "source_fps": a.fps, "out": a.out,
+           "threads": a.threads, "mode": a.mode, "encoder_threads": a.encoder_threads, "source": Path(a.source).name, "source_fps": a.fps, "out": a.out,
            "stream_size": [ow, oh], "versions": versions(), "stats": stats, "thermal": tl.summary()}
     out = ROOT / "results" / f"live_{tag}.json"
     out.write_text(json.dumps(res, indent=1, ensure_ascii=False) + "\n")
     s = stats
-    print(f"{tag}: {s['fps']} к/с, викинуто {s['dropped_pct']} % кадрів, затримка кадру p50 {s['e2e']['p50']} мс "
-          f"(p99 {s['e2e']['p99']}), інференс p50 {s['infer']['p50']} мс -> {out.relative_to(ROOT)}", flush=True)
+    extra = (f"детектор {s['detector_hz']} Гц, вік треків p50 {s['track_age_frames']['p50']} кадрів" if a.mode == "async"
+             else f"інференс p50 {s['infer']['p50']} мс")
+    print(f"{tag}: відео {s['fps']} к/с, викинуто {s['dropped_pct']} % кадрів, затримка кадру p50 {s['e2e']['p50']} мс "
+          f"(p99 {s['e2e']['p99']}), {extra} -> {out.relative_to(ROOT)}", flush=True)
     # потік джерела й сервер - daemon, а деструктори рантаймів при зупинці інтерпретатора з ними сваряться
     os._exit(0)
 

@@ -158,12 +158,13 @@ class RtspPublisher:
     """
 
     def __init__(self, width: int, height: int, fps: float, url: str = "rtsp://127.0.0.1:8554/edge",
-                 bitrate: str = "2M", intra_refresh: bool = False):
+                 bitrate: str = "2M", intra_refresh: bool = False, threads: int = 1):
         gop = ["-x264-params", f"keyint={int(fps * 2)}:intra-refresh=1"] if intra_refresh else \
               ["-force_key_frames", "expr:gte(t,n_forced*1)"]
         cmd = ["ffmpeg", "-loglevel", "error", "-use_wallclock_as_timestamps", "1",
                "-f", "rawvideo", "-pix_fmt", "bgr24", "-s", f"{width}x{height}", "-i", "-",
-               "-c:v", "libx264", "-preset", "ultrafast", "-tune", "zerolatency", "-b:v", bitrate, "-maxrate", bitrate,
+               "-c:v", "libx264", "-threads", str(threads),          # 1 потік: кодер не відбирає ядра в мережі
+               "-preset", "ultrafast", "-tune", "zerolatency", "-b:v", bitrate, "-maxrate", bitrate,
                "-bufsize", bitrate, "-pix_fmt", "yuv420p", *gop, "-fps_mode", "passthrough",
                "-f", "rtsp", "-rtsp_transport", "tcp", url]
         self.p = subprocess.Popen(cmd, stdin=subprocess.PIPE)
@@ -216,4 +217,113 @@ def run(source: LatestSource, backend, names: dict, publisher, seconds: float, c
            for k, v in stats.items() if v}
     out.update(processed=processed, produced=source.produced, seconds=round(wall, 1),
                fps=round(processed / wall, 2), dropped_pct=round(100 * (1 - processed / max(source.produced, 1)), 1))
+    return out
+
+
+class AsyncTracker:
+    """Мережа й ByteTrack в окремому потоці на найсвіжішому кадрі, зі своєю швидкістю. Головний цикл тим часом малює
+    кожен кадр джерела з останніми треками, зсуваючи їх на швидкість, оцінену з двох останніх оновлень треку.
+    Так відео йде з частотою джерела, а детектор - з тією, яку тягне пристрій."""
+
+    def __init__(self, backend, conf: float = 0.1, classes=None, frame_rate: int = 30, max_extrapolate: int = 15):
+        self.backend, self.conf, self.classes = backend, conf, classes
+        self.track, self.max_extra = make_tracker(frame_rate), max_extrapolate
+        self.cv = threading.Condition()
+        self.job, self.result, self.vel, self.prev = None, (np.zeros((0, 7), np.float32), 0), {}, {}
+        self.times, self.updates, self._stop = [], 0, False
+        self.lb = None
+        threading.Thread(target=self._run, daemon=True).start()
+
+    def submit(self, frame: np.ndarray, seq: int):
+        with self.cv:
+            self.job = (frame, seq)                   # Latest(1): незабраний кадр замінюється свіжішим
+            self.cv.notify()
+
+    def _run(self):
+        while True:
+            with self.cv:
+                self.cv.wait_for(lambda: self.job is not None or self._stop)
+                if self._stop:
+                    return
+                frame, seq = self.job
+                self.job = None
+            t = time.perf_counter()
+            if self.lb is None:
+                self.lb = Letterbox(frame.shape[1], frame.shape[0])
+            det = decode(self.backend(self.lb(frame)), conf=self.conf, classes=self.classes)
+            det[:, :4] = self.lb.unmap(det[:, :4])
+            tr = np.asarray(self.track(det, frame.shape), dtype=np.float32).reshape(-1, 8)[:, :7]
+            vel, prev = {}, {}
+            for row in tr:
+                tid = int(row[4])
+                if tid in self.prev:
+                    box0, s0 = self.prev[tid]
+                    if seq > s0:
+                        vel[tid] = (row[:4] - box0) / (seq - s0)
+                prev[tid] = (row[:4].copy(), seq)
+            with self.cv:
+                self.result, self.vel, self.prev = (tr, seq), vel, prev
+                self.updates += 1
+                self.times.append((time.perf_counter() - t) * 1000)
+
+    def tracks_at(self, seq: int) -> np.ndarray:
+        """Треки останнього оновлення, зсунуті до кадру seq (не далі max_extrapolate кадрів)."""
+        with self.cv:
+            tr, s = self.result
+            vel = self.vel
+        if not len(tr):
+            return tr
+        out = tr.copy()
+        k = min(max(seq - s, 0), self.max_extra)
+        for i, row in enumerate(out):
+            v = vel.get(int(row[4]))
+            if v is not None:
+                out[i, :4] = row[:4] + v * k
+        return out
+
+    def stop(self):
+        with self.cv:
+            self._stop = True
+            self.cv.notify()
+
+
+def run_async(source: LatestSource, backend, names: dict, publisher, seconds: float, conf: float = 0.1, classes=None,
+              scale: float = 0.5, frame_rate: int = 30) -> dict:
+    """Відео з частотою джерела, детектор асинхронно. Статистика: к/с відео й детектора, затримка показу кадру,
+    вік треків на кадрі (на скільки кадрів позаду детекція, яку малюємо)."""
+    worker = AsyncTracker(backend, conf, classes, frame_rate)
+    last, stats = 0, {k: [] for k in ("e2e", "draw", "publish", "track_age_frames")}
+    t0 = time.perf_counter()
+    shown, fps_hist = 0, []
+    while time.perf_counter() - t0 < seconds:
+        got = source.latest(last)
+        if got is None:
+            break
+        frame, last, t_cap = got
+        worker.submit(frame, last)
+        ta = time.perf_counter()
+        tr = worker.tracks_at(last)
+        age = last - worker.result[1]
+        fps_hist.append(ta)
+        fps_hist = [t for t in fps_hist if ta - t < 1.0]
+        det_fps = worker.updates / max(ta - t0, 1e-6)
+        hud = f"video {len(fps_hist)} fps | detector {det_fps:.1f} Hz | tracks {len(tr)} | track age {age} fr"
+        img = draw(frame, tr, names, hud, scale)
+        tb = time.perf_counter()
+        publisher.publish(img)
+        tc = time.perf_counter()
+        for k, v in (("e2e", (tc - t_cap) * 1000), ("draw", (tb - ta) * 1000), ("publish", (tc - tb) * 1000),
+                     ("track_age_frames", age)):
+            stats[k].append(v)
+        shown += 1
+    worker.stop()
+    wall = time.perf_counter() - t0
+    out = {k: {"p50": round(float(np.percentile(v, 50)), 2), "p99": round(float(np.percentile(v, 99)), 2)}
+           for k, v in stats.items() if v}
+    if worker.times:
+        out["detector_ms"] = {"p50": round(float(np.percentile(worker.times, 50)), 2),
+                              "p99": round(float(np.percentile(worker.times, 99)), 2)}
+    out.update(shown=shown, produced=source.produced, seconds=round(wall, 1), fps=round(shown / wall, 2),
+               detector_hz=round(worker.updates / wall, 2),
+               dropped_pct=round(100 * (1 - shown / max(source.produced, 1)), 1))
     return out
