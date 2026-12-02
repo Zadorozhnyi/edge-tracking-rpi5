@@ -212,6 +212,23 @@ OpenVINO INT8 удвічі повільніший за свій FP16, а KL-ка
 (CI від 0.00 до +0.76). За трекінгом ні: HOTA і IDF1 майже ті самі, MOTA нижча на 1.6 п.п., ID switch більше (це
 один прогін без CI). Швидкість однакова. Тому основною лишаю YOLO26n, яку використовують і заняття 15 та 17.
 
+## Демо на Raspberry Pi 5
+
+```bash
+# один раз: середовище (torch - лише CPU-збірка) і MediaMTX для arm64
+python3 -m venv .venv
+.venv/bin/pip install --no-cache-dir -r requirements-rpi.txt --extra-index-url https://download.pytorch.org/whl/cpu
+mkdir -p third_party/mediamtx_arm64 && curl -sL https://github.com/bluenviron/mediamtx/releases/download/v1.21.4/mediamtx_v1.21.4_linux_arm64.tar.gz | tar xz -C third_party/mediamtx_arm64
+
+# демо: MediaMTX і живий режим з NCNN FP16, потім відкрити http://<адреса Pi>:8889/edge/ у браузері
+third_party/mediamtx_arm64/mediamtx configs/mediamtx.yml &
+.venv/bin/python scripts/live.py --backend ncnn --model weights/yolo26n_visdrone_ncnn_model --threads 3 \
+    --source data/visdrone/VisDrone2019-VID-val/sequences/uav0000086_00000_v --out rtsp --seconds 600
+```
+
+Без MediaMTX можна `--out mjpeg` і сторінка `http://<адреса Pi>:8080/`. Під час тривалих замірів на Pi варто
+запускати `scripts/health_log.sh`: він раз на 5 с пише на карту температуру, частоту, прапорці троттлінгу й напругу.
+
 ## Залізо
 
 - Raspberry Pi 5 - цільовий пристрій.
