@@ -36,6 +36,8 @@ class LatestSource:
         else:
             self.files = None
             self.cap = cv2.VideoCapture(int(source) if source.isdigit() else source)
+            if self.camera:
+                self.cap.set(cv2.CAP_PROP_BUFFERSIZE, 1)     # не накопичувати кадри в драйвері камери
         self.cv = threading.Condition()
         self.frame, self.seq, self.t_capture = None, 0, 0.0
         self.produced, self.done = 0, False
@@ -130,6 +132,8 @@ class MjpegServer:
                         with srv.cv:
                             srv.cv.wait_for(lambda: srv.jpg is not None and srv.jpg is not last, 5)
                             last = jpg = srv.jpg
+                        if jpg is None:                     # перший кадр ще не готовий
+                            continue
                         self.wfile.write(b"--frame\r\nContent-Type: image/jpeg\r\n\r\n" + jpg + b"\r\n")
                 except (BrokenPipeError, ConnectionResetError):
                     pass
@@ -309,7 +313,8 @@ def run_async(source: LatestSource, backend, names: dict, publisher, seconds: fl
         worker.submit(frame, last)
         ta = time.perf_counter()
         tr = worker.tracks_at(last)
-        age = last - worker.result[1]
+        with worker.cv:
+            age = last - worker.result[1]
         fps_hist.append(ta)
         fps_hist = [t for t in fps_hist if ta - t < 1.0]
         det_fps = worker.updates / max(ta - t0, 1e-6)
