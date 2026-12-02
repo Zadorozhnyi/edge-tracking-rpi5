@@ -1,0 +1,113 @@
+{
+ "tag": "pi_cooler_t4",
+ "device": "Raspberry Pi 5 Model B Rev 1.0",
+ "threads": 4,
+ "cores": [
+  0,
+  1,
+  2,
+  3
+ ],
+ "versions": {
+  "python": "3.13.5",
+  "opencv": "5.1.0",
+  "numpy": "2.4.6",
+  "torch": "2.14.1+cpu",
+  "ultralytics": "8.4.189",
+  "onnxruntime": "1.32.0",
+  "openvino": "2026.4.1-22982-e213a147257-releases/2026/4",
+  "ncnn": "1.0.20261020"
+ },
+ "protocol": {
+  "warmup": 20,
+  "iters": 100,
+  "rounds": 5,
+  "what": "лише мережа: вхід 1 x 3 x 640 x 640, синхронний виклик, без пре- і постпроцесингу"
+ },
+ "power_before": {
+  "governor": "ondemand",
+  "scaling_max_mhz": 2400,
+  "load1": 0.79,
+  "temp": "temp=37.3'C",
+  "throttled": "throttled=0x0",
+  "arm_clock": "frequency(0)=2400030464"
+ },
+ "power_after": {
+  "governor": "ondemand",
+  "scaling_max_mhz": 2400,
+  "load1": 3.96,
+  "temp": "temp=69.7'C",
+  "throttled": "throttled=0x0",
+  "arm_clock": "frequency(0)=2400030464"
+ },
+ "thermal": {
+  "temp_start_c": 37.3,
+  "temp_max_c": 75.2,
+  "temp_end_c": 71.4,
+  "seconds": 359.1,
+  "samples": 351,
+  "arm_mhz_min": 2400,
+  "arm_mhz_max": 2400,
+  "throttled_hex": "0x0",
+  "throttled_now": [],
+  "throttled_since_boot": []
+ },
+ "variants": {
+  "fp32_pt": "pytorch:weights/yolo26n_visdrone.pt",
+  "fp32_ort": "onnxruntime:weights/yolo26n_visdrone.onnx",
+  "int8_ort_full": "onnxruntime:weights/yolo26n_visdrone.int8_ort_full.onnx",
+  "ov": "openvino:weights/yolo26n_visdrone.onnx",
+  "int8_ov": "openvino:weights/yolo26n_visdrone.int8_ov.xml",
+  "ncnn": "ncnn:weights/yolo26n_visdrone_ncnn_model"
+ },
+ "results": {
+  "fp32_pt": {
+   "p50": 234.021,
+   "p50_min": 231.786,
+   "p50_max": 234.17,
+   "p99": 279.059,
+   "rounds": 5,
+   "iters": 100
+  },
+  "fp32_ort": {
+   "p50": 122.164,
+   "p50_min": 121.911,
+   "p50_max": 122.575,
+   "p99": 163.935,
+   "rounds": 5,
+   "iters": 100
+  },
+  "int8_ort_full": {
+   "p50": 66.275,
+   "p50_min": 66.194,
+   "p50_max": 66.418,
+   "p99": 96.291,
+   "rounds": 5,
+   "iters": 100
+  },
+  "ov": {
+   "p50": 60.907,
+   "p50_min": 60.863,
+   "p50_max": 61.023,
+   "p99": 82.884,
+   "rounds": 5,
+   "iters": 100
+  },
+  "int8_ov": {
+   "p50": 108.083,
+   "p50_min": 107.996,
+   "p50_max": 108.131,
+   "p99": 137.629,
+   "rounds": 5,
+   "iters": 100
+  },
+  "ncnn": {
+   "p50": 60.172,
+   "p50_min": 60.09,
+   "p50_max": 60.277,
+   "p99": 106.437,
+   "rounds": 5,
+   "iters": 100
+  }
+ }
+}

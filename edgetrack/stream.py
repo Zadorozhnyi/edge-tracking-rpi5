@@ -62,7 +62,7 @@ def run_sequence(paths, backend, conf: float = 0.1, iou: float = 0.7, classes=No
     clock = time.perf_counter_ns
     t_start = clock()
     t_prev = t_start
-    for i, (shape, lb, x, t_read, t_pre, t_start) in enumerate(Prefetch(paths, depth)):
+    for i, (shape, lb, x, t_read, t_pre, t_in) in enumerate(Prefetch(paths, depth)):
         t0 = clock()
         y = backend(x)
         t1 = clock()
@@ -75,6 +75,6 @@ def run_sequence(paths, backend, conf: float = 0.1, iou: float = 0.7, classes=No
         times["read"][i], times["pre"][i] = t_read, t_pre
         times["wait"][i] = (t0 - t_prev) / 1e6
         times["infer"][i], times["post"][i], times["track"][i] = (t1 - t0) / 1e6, (t2 - t1) / 1e6, (t3 - t2) / 1e6
-        times["latency"][i] = (t3 - t_start) / 1e6
+        times["latency"][i] = (t3 - t_in) / 1e6
         t_prev = t3
     return out, times, (clock() - t_start) / 1e9
