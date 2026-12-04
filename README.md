@@ -21,14 +21,15 @@ Baseline - той самий донавчений детектор у PyTorch FP
 - **Дані й метрики.** VisDrone (Zhu et al., TPAMI 2021) - знімки й відео з дронів; HOTA (Luiten et al., IJCV 2021)
   оцінює окремо детекцію і зв'язування в часі.
 - **Edge.** Типовий шлях - Jetson і TensorRT FP16 / INT8; INT8 PTQ - за Jacob et al., CVPR 2018. Для орієнтиру з
-  заняття 17 (`lessons/17-edge-inference` курсу): YOLO26n у TensorRT FP16 на Jetson Orin Nano Super - 4.57 мс (таблиця
-  Ultralytics), на CPU Raspberry Pi 5 у NCNN - 67 мс (Ultralytics) і 64.1 мс (замір курсу), YOLOv8s на Pi 5 з Hailo-8 -
-  9.8 мс (замір курсу).
+  заняття 17 (слайди й `lessons/17-edge-inference` курсу): YOLO26n у TensorRT FP16 на Jetson Orin Nano Super - 4.57 мс
+  (таблиця Ultralytics), на CPU Raspberry Pi 5 у NCNN - 67 мс (Ultralytics) і 64.4 мс (замір заняття, ONNX Runtime на
+  тій самій платі - 127 мс), YOLO26n на Pi 5 з Hailo-8 - 8.5 мс на чипі, близько 96 к/с (замір заняття).
 
 **Чому без TensorRT.** Умова треку пропонує ONNX -> TensorRT, але TensorRT працює лише на GPU NVIDIA. У Raspberry Pi 5
 GPU VideoCore VII без CUDA і немає NPU, тож мережа рахується на 4 ядрах Cortex-A76. Замість TensorRT я порівнюю
 рантайми для CPU з того самого ONNX: ONNX Runtime, OpenVINO і NCNN; FP16 тут дає NCNN, INT8 - ONNX Runtime (QDQ),
-OpenVINO (NNCF) і NCNN. Мій NCNN FP16 на Pi 5 - 60.2 мс на мережу, на рівні 64-67 мс із заняття 17.
+OpenVINO (NNCF) і NCNN. Мій NCNN FP16 на Pi 5 - 60.2 мс на мережу, на рівні 64-67 мс із заняття 17, і так само
+удвічі швидший за ONNX Runtime FP32 (122.2 мс; у занятті 64.4 проти 127 мс).
 
 ## Метрики
 
@@ -130,6 +131,33 @@ NMS-free голова YOLO26 (top-1000) дає 0.160 mAP50-95, але recall < 3
 INT8 в ONNX Runtime майже безкоштовний, а OpenVINO INT8 губить на дрібних цілях у 5.5 раза більше (-2.27 проти -0.41
 п.п.) - так само, як у ДЗ 16 на іншій моделі й іншому датасеті.
 
+### Звірка детекцій з PyTorch
+
+Як радить заняття 17, крім mAP звіряю самі бокси: для кожного бокса PyTorch FP32 з conf >= 0.25 шукаю бокс варіанта
+того самого класу з IoU >= 0.9 на тих самих 548 кадрах DET val (25 532 бокси, 88 % з них менші за 32 px на вході 640;
+`scripts/parity.py`, `results/parity_laptop.json`). Прапорці експорту - у `results/export_flags.json`: opset 18,
+статичний вхід 1 x 3 x 640 x 640, simplify, NMS поза графом, голова one-to-many (end2end False), 368 вузлів.
+
+| Варіант (ноутбук) | збіг, IoU >= 0.9 | з них < 32 px | збіг, IoU >= 0.5 | середня різниця score |
+|---|---|---|---|---|
+| ONNX Runtime FP32 | 100 % | 100 % | 100 % | 0.000001 |
+| OpenVINO, точність за замовчуванням (f32) | 100 % | 100 % | 100 % | 0.000001 |
+| NCNN (x86) | 100 % | 100 % | 100 % | 0.000001 |
+| ONNX Runtime INT8 (u8) | 60.7 % | 56.8 % | 89.1 % | 0.031 |
+| OpenVINO INT8 (NNCF) | 48.5 % | 43.7 % | 82.6 % | 0.041 |
+| NCNN INT8, перцентиль 99.999 | 33.2 % | 28.4 % | 89.6 % | 0.031 |
+| NCNN INT8, KL | 6.5 % | 3.6 % | 41.0 % | 0.094 |
+
+Експорт без тихих помилок: три рантайми FP32 дають ті самі бокси, score відрізняється щонайбільше на 0.000012, і на
+conf >= 0.1, з якого бере ByteTrack, збіг теж 100 %. OpenVINO на i7-1260P за замовчуванням рахує у f32
+(`INFERENCE_PRECISION_HINT`; у занятті 17 на іншому x86 за замовчуванням був bf16). INT8 при IoU >= 0.9 збігається
+лише на 33-61 %: цілі дрібні, і зсув рамки на пів пікселя вже дає IoU < 0.9. При IoU >= 0.5 ті самі цілі є на
+83-90 %, тобто INT8 здебільшого зсуває рамки, а не губить цілі. Тому звірка IoU >= 0.9 - перевірка експорту FP-моделей,
+а INT8 оцінюю за mAP і recall з CI (таблиця вище). Звідси ж видно різницю між INT8: NCNN INT8 при IoU 0.5 не гірший за
+ONNX Runtime (89.6 проти 89.1 %), а при 0.9 - майже вдвічі гірший, тобто втрачає саме точність рамок; OpenVINO INT8
+найгірший при IoU 0.5 - це ті самі загублені дрібні цілі. NCNN FP16 на самому Pi так не звіряв; його різниця mAP до
+FP32 на Pi: -0.03 п.п., CI містить нуль (нижче).
+
 ### Швидкість мережі на ноутбуці
 
 Лише мережа, вхід 640, раунди по черзі (прогрів 30, 5 раундів по 200 викликів), прив'язка до різних фізичних ядер
@@ -226,6 +254,24 @@ PyTorch FP32 на 4 потоках - 3.7 к/с, HOTA 0.396, IDF1 0.447, а NCNN 
 (`results/track_pi_cooler_e2e_ncnn_t3_pf1.json`, закон Літтла - у `docs/architecture.md`). Тож черга годиться для
 обробки файлів, а для живої камери - Latest(1) без запасу кадрів.
 
+Що дав кожен крок (критерій треку 4 із заняття 17: к/с "кадр -> треки" при тих самих HOTA / IDF1, множник кожного
+кроку; увесь VID val, кулер, частота весь час 2.4 ГГц):
+
+| Крок | Що змінив | мережа в кадрі p50, мс | кадр p50 / p99, мс | затримка p50 / p99, мс | к/с | к/с до baseline | HOTA |
+|---|---|---|---|---|---|---|---|
+| 0. Baseline | PyTorch FP32, 4 потоки, один цикл | 232.6 | 275 / 334 | 275 / 334 | 3.7 | 1.0 x | 0.396 |
+| 1. Рантайм | NCNN FP16, 4 потоки, один цикл | 59.1 | 99 / 171 | 99 / 171 | 10.7 | 2.9 x | 0.397 |
+| 2. Конвеєр | + потік читання, 3 потоки мережі, черга на 1 кадр | 76.7 | 85 / 116 (період циклу) | 257 / 302 | 11.8 | 3.2 x | 0.397 |
+
+Мережа в кадрі прискорилась у 3.9 раза, а кадр - лише у 2.8: читання й декодування JPEG (22 мс), letterbox (8 мс),
+ByteTrack (4 мс) і NMS (1 мс) лишились як були (закон Амдала; у занятті 17 той самий ефект: engine у 4.7 раза, кадр у
+1.4). Конвеєр додає ще 10 % к/с ціною затримки у 2.6 раза, тому для живої камери беру крок 1 (Latest(1), див. вище).
+Після кроку 1 кадр на Pi - це мережа 60 %, читання JPEG 23 %, letterbox 8 %, ByteTrack 4 %, NMS 1 %
+(`results/track_pi_e2e_ncnn_t4_pf0.json`). Звідси наступні кроки: камера замість файлів прибирає декодування JPEG (кадр
+NV12 після ISP; у занятті 17 кадр з камери 71 мс проти 85 мс з JPEG); NMS-free голова виграє щонайбільше 1 мс і
+втрачає recall < 32 px (0.381 -> 0.341, `results/det_heads.json`); мережа впирається в CPU, і далі допоможе лише
+прискорювач (YOLO26n на Hailo-8 - 8.5 мс на чипі).
+
 Точність на самому Pi, різниця до FP32 з 95 % CI парного бутстрепу (детекції рахує Pi, бутстреп - ноутбук,
 `scripts/compare_det.py`, `results/detp_pi_*.json`):
 
@@ -320,6 +366,7 @@ scripts/det_eval.py       mAP валідатора Ultralytics і recall за р
 scripts/det_pipeline.py   mAP пайплайна і різниця до опорної моделі з 95 % CI -> results/detp_*.json
 scripts/det_heads.py      single-label, multi-label і NMS-free на тому самому виході мережі -> results/det_heads.json
 scripts/compare_det.py    різниця точності двох прогонів з CI (детекції з Pi, бутстреп на ноутбуці)
+scripts/parity.py         збіг детекцій кожного рантайму з PyTorch (IoU >= 0.9) і прапорці експорту
 scripts/quantize.py       INT8: ONNX Runtime (QDQ, активації u8) і OpenVINO (NNCF), калібрування на MDMT
 scripts/quantize_ncnn.py  INT8 для NCNN (ncnn2table + ncnn2int8), ті самі кадри MDMT
 scripts/count_ops.py      вузли графа ONNX Runtime після оптимізацій для кожного режиму INT8 -> results/ort_ops.json
@@ -396,6 +443,7 @@ unzip edge_tracking_weights_v1.0.zip -d weights
 | mAP валідатора Ultralytics | `scripts/det_eval.py --model weights/yolo26n_visdrone.pt` (і `--max-det 300`) | `det_yolo26n_visdrone*.json` |
 | mAP пайплайна FP32 | `scripts/det_pipeline.py --backend pytorch --model weights/yolo26n_visdrone.pt --tag fp32` | `detp_fp32.json` |
 | single- і multi-label NMS, NMS-free | `scripts/det_heads.py` | `det_heads.json` |
+| збіг детекцій з PyTorch, прапорці експорту | `scripts/parity.py` | `parity_laptop.json`, `export_flags.json` |
 | моделі INT8 | `scripts/quantize.py --ort-mode full`, `scripts/quantize_ncnn.py --method percentile` | `quant_*.json` |
 | точність INT8 з CI | `scripts/det_pipeline.py --backend onnxruntime --model weights/yolo26n_visdrone.int8_ort_full.onnx --tag int8_ort_full --ref fp32` | `detp_int8_*.json` |
 | вузли графа INT8 | `scripts/count_ops.py` | `ort_ops.json` |
