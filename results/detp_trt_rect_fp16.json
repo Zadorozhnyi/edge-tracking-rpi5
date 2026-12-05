@@ -1,0 +1,50 @@
+{
+ "tag": "trt_rect_fp16",
+ "backend": "tensorrt",
+ "model": "yolo26n_visdrone_640x384_fp16.onnx",
+ "conf": 0.001,
+ "max_det": 1000,
+ "map50_95": 0.1491,
+ "map50": 0.267,
+ "recall_by_size_conf025": {
+  "tiny": {
+   "recall": 0.285,
+   "found": 7725,
+   "n_gt": 27108
+  },
+  "small": {
+   "recall": 0.6651,
+   "found": 5799,
+   "n_gt": 8719
+  },
+  "medium": {
+   "recall": 0.8398,
+   "found": 2433,
+   "n_gt": 2897
+  },
+  "large": {
+   "recall": 0.7143,
+   "found": 25,
+   "n_gt": 35
+  },
+  "lt32": {
+   "recall": 0.3775,
+   "found": 13524,
+   "n_gt": 35827
+  }
+ },
+ "vs_fp32": {
+  "d_map50_95": -0.0021,
+  "d_map50_95_ci": [
+   -0.0033,
+   -0.0007
+  ],
+  "d_recall_lt32": -0.0032,
+  "d_recall_lt32_ci": [
+   -0.0043,
+   -0.0018
+  ],
+  "n_boot": 200
+ },
+ "wall_s": 113.2
+}

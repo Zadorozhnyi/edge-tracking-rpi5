@@ -164,6 +164,67 @@ class NcnnBackend:
         return np.array(y)[None]
 
 
+class TrtBackend:
+    """TensorRT на GPU NVIDIA (у проєкті - Colab T4, бо в Pi 5 такого GPU немає). Модель - .plan або ONNX: з ONNX
+    engine збирається поруч (<ім'я>.plan) і далі береться готовий. Точність задає сам ONNX: у TensorRT 11 мережа строго
+    типізована (FP16-ONNX -> FP16 engine, Q/DQ -> INT8), як у занятті 17; на гілці 10.x - так само, через STRONGLY_TYPED.
+    Вхід і вихід - numpy, як в інших рантаймів, тож у час виклику входять копії CPU <-> GPU."""
+    name = "tensorrt"
+
+    def __init__(self, model_path, threads: int | None = None):
+        import tensorrt as trt
+        import torch
+        self.trt, self.torch = trt, torch
+        path = Path(model_path)
+        plan = path if path.suffix == ".plan" else build_trt(path)
+        self.engine = trt.Runtime(trt.Logger(trt.Logger.ERROR)).deserialize_cuda_engine(plan.read_bytes())
+        self.ctx = self.engine.create_execution_context()
+        names = [self.engine.get_tensor_name(i) for i in range(self.engine.num_io_tensors)]
+        self.inp = next(n for n in names if self.engine.get_tensor_mode(n) == trt.TensorIOMode.INPUT)
+        self.out = next(n for n in names if self.engine.get_tensor_mode(n) == trt.TensorIOMode.OUTPUT)
+        dt = {trt.DataType.FLOAT: torch.float32, trt.DataType.HALF: torch.float16}
+        self.in_dtype = dt[self.engine.get_tensor_dtype(self.inp)]
+        shape = tuple(self.engine.get_tensor_shape(self.inp))
+        self.imgsz = (shape[3], shape[2])
+        self.x = torch.zeros(shape, dtype=self.in_dtype, device="cuda")
+        self.y = torch.zeros(tuple(self.engine.get_tensor_shape(self.out)),
+                             dtype=dt[self.engine.get_tensor_dtype(self.out)], device="cuda")
+        self.ctx.set_tensor_address(self.inp, self.x.data_ptr())
+        self.ctx.set_tensor_address(self.out, self.y.data_ptr())
+        self.stream = torch.cuda.current_stream()
+
+    def run_gpu(self):
+        """Лише engine на вже покладеному у GPU вході - для заміру без копій."""
+        self.ctx.execute_async_v3(self.stream.cuda_stream)
+        self.stream.synchronize()
+
+    def __call__(self, x: np.ndarray) -> np.ndarray:
+        self.x.copy_(self.torch.from_numpy(np.ascontiguousarray(x)).to(self.in_dtype))
+        self.run_gpu()
+        return self.y.float().cpu().numpy()
+
+
+def build_trt(onnx_path, plan=None) -> Path:
+    """ONNX -> serialized engine (.plan) поруч з ONNX; готовий plan береться з диска."""
+    import tensorrt as trt
+    onnx_path = Path(onnx_path)
+    plan = Path(plan) if plan else onnx_path.with_suffix(".plan")
+    if plan.exists():
+        return plan
+    log = trt.Logger(trt.Logger.WARNING)
+    b = trt.Builder(log)
+    flags = 0 if int(trt.__version__.split(".")[0]) >= 11 else 1 << int(trt.NetworkDefinitionCreationFlag.STRONGLY_TYPED)
+    net = b.create_network(flags)
+    parser = trt.OnnxParser(net, log)
+    if not parser.parse_from_file(str(onnx_path)):
+        raise RuntimeError("TensorRT не розібрав ONNX: " + "; ".join(str(parser.get_error(i)) for i in range(parser.num_errors)))
+    blob = b.build_serialized_network(net, b.create_builder_config())
+    if blob is None:
+        raise RuntimeError(f"TensorRT не зібрав engine з {onnx_path.name}")
+    plan.write_bytes(bytes(blob))
+    return plan
+
+
 def input_size(backend) -> tuple[int, int]:
     """(W, H) входу мережі цього рантайму."""
     return getattr(backend, "imgsz", (IMGSZ, IMGSZ))
@@ -187,7 +248,7 @@ def export_ncnn(weights, out_dir: Path, imgsz=IMGSZ) -> Path:
     return out_dir
 
 
-def export_onnx(weights, out: Path, imgsz=IMGSZ) -> Path:
+def export_onnx(weights, out: Path, imgsz=IMGSZ, half: bool = False) -> Path:
     """Ваги Ultralytics -> ONNX з сирим виходом (NMS поза графом), batch 1, статичний вхід."""
     import shutil
     from ultralytics import YOLO
@@ -198,8 +259,15 @@ def export_onnx(weights, out: Path, imgsz=IMGSZ) -> Path:
     work.mkdir(parents=True, exist_ok=True)
     w = work / Path(weights).name
     shutil.copy(weights, w)
-    f = YOLO(str(w)).export(format="onnx", imgsz=imgsz, batch=1, dynamic=False, simplify=True, device="cpu",
-                            verbose=False)
+    if half:        # FP16-ONNX для TensorRT; Ultralytics експортує його лише на GPU (як rt17.export_onnx заняття 17)
+        kw = dict(format="onnx", imgsz=imgsz, batch=1, dynamic=False, simplify=True, device=0, verbose=False)
+        try:
+            f = YOLO(str(w)).export(quantize=16, **kw)
+        except Exception:
+            f = YOLO(str(w)).export(half=True, **kw)
+    else:
+        f = YOLO(str(w)).export(format="onnx", imgsz=imgsz, batch=1, dynamic=False, simplify=True, device="cpu",
+                                verbose=False)
     shutil.move(str(f), out)
     shutil.rmtree(work, ignore_errors=True)
     return out
@@ -214,6 +282,8 @@ def make_backend(kind: str, model_path, threads: int | None = None):
         return OvBackend(model_path, threads)
     if kind == "ncnn":
         return NcnnBackend(model_path, threads)
+    if kind == "tensorrt":
+        return TrtBackend(model_path, threads)
     raise ValueError(f"невідомий рантайм {kind}")
 
 

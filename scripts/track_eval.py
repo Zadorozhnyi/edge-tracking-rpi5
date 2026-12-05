@@ -32,7 +32,7 @@ COCO_TO_MOT = (0, 2, 5, 7)   # person, car, bus, truck - лише щоб пер�
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--weights", required=True, help="ваги Ultralytics (.pt)")
-    ap.add_argument("--backend", default="pytorch", choices=("pytorch", "onnxruntime", "openvino", "ncnn"))
+    ap.add_argument("--backend", default="pytorch", choices=("pytorch", "onnxruntime", "openvino", "ncnn", "tensorrt"))
     ap.add_argument("--model", help="ONNX або OpenVINO IR для onnxruntime / openvino (інакше експорт з --weights)")
     ap.add_argument("--threads", type=int, default=4)
     ap.add_argument("--conf", type=float, default=0.1, help="поріг детектора: ByteTrack бере й слабкі бокси від 0.1")

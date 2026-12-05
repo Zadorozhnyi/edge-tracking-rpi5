@@ -6,6 +6,10 @@
 рахую метрики. Рецепт - заняття 16: квантую лише згортки, ваги int8 per-channel симетрично, вихідні згортки голови
 (cv2.*.2 і cv3.*.2) лишаю у float. Активації для ONNX Runtime - u8 з zero-point: на x86 лише такі Q/DQ він зливає в
 QLinearConv, а зі знаковими int8 рахує згортки у float і стає повільнішим за FP32 (перевірено в ДЗ 16).
+
+    .venv/bin/python scripts/quantize.py --trt      # для TensorRT: ті самі згортки, активації int8 симетрично
+
+TensorRT, навпаки, приймає лише симетричні Q/DQ (zero-point 0), тож для нього - окремий файл *.int8_trt.onnx.
 """
 from __future__ import annotations
 
@@ -51,7 +55,7 @@ ORT_MODES = {
 }
 
 
-def quantize_ort(onnx_path: Path, xs, dst: Path, percentile: float, mode: str = "conv") -> dict:
+def quantize_ort(onnx_path: Path, xs, dst: Path, percentile: float, mode: str = "conv", trt: bool = False) -> dict:
     import onnx
     from onnxruntime.quantization import (CalibrationDataReader, CalibrationMethod, QuantFormat, QuantType,
                                           quantize_static)
@@ -79,14 +83,17 @@ def quantize_ort(onnx_path: Path, xs, dst: Path, percentile: float, mode: str = 
             return None if x is None else {name: x}
 
     quantize_static(str(pre), str(dst), Reader(), quant_format=QuantFormat.QDQ, per_channel=True,
-                    activation_type=QuantType.QUInt8, weight_type=QuantType.QInt8, op_types_to_quantize=list(ops),
+                    activation_type=QuantType.QInt8 if trt else QuantType.QUInt8, weight_type=QuantType.QInt8,
+                    op_types_to_quantize=list(ops),
                     nodes_to_quantize=nodes, nodes_to_exclude=head, calibrate_method=CalibrationMethod.Percentile,
-                    extra_options={"CalibPercentile": percentile, "ActivationSymmetric": False,
-                                   "WeightSymmetric": True})
+                    extra_options={"CalibPercentile": percentile, "ActivationSymmetric": trt,
+                                   "WeightSymmetric": True,
+                                   "QuantizeBias": not trt})     # TensorRT не приймає bias у int32 Q/DQ, лишаю float
     pre.unlink(missing_ok=True)
     return {"file": dst.name, "mode": mode, "op_types": list(ops), "nodes_int8": len(nodes), "convs": len(convs),
             "convs_int8": len(convs) - len(head), "head_float": head,
-            "activations": "uint8, асиметрично", "weights": "int8 per-channel, симетрично",
+            "activations": "int8, симетрично (формат TensorRT)" if trt else "uint8, асиметрично",
+            "weights": "int8 per-channel, симетрично",
             "calibrator": f"percentile {percentile}"}
 
 
@@ -116,11 +123,18 @@ def main():
     ap.add_argument("--only", choices=("ort", "ov"))
     ap.add_argument("--ort-mode", default="conv", choices=tuple(ORT_MODES),
                     help="що квантувати в ONNX Runtime: лише згортки, + SiLU, + Add / Concat / MaxPool / Resize")
+    ap.add_argument("--trt", action="store_true", help="лише Q/DQ для TensorRT: згортки, активації int8 симетрично")
     a = ap.parse_args()
     src = Path(a.onnx)
     t = time.perf_counter()
     xs, names = calib_frames(a.n)
     info = {"source": src.name, "calib": {"dataset": "MDMT", "n": len(xs), "frames": names}}
+    if a.trt:
+        info["trt"] = quantize_ort(src, xs, src.with_name(src.stem + ".int8_trt.onnx"), a.percentile, "conv", trt=True)
+        out = ROOT / "results" / f"quant_{src.stem}_trt.json"
+        out.write_text(json.dumps(info, indent=1, ensure_ascii=False) + "\n")
+        print("TensorRT INT8:", info["trt"]["file"], f"{time.perf_counter() - t:.0f} с", flush=True)
+        return
     if a.only in (None, "ort"):
         suffix = "" if a.ort_mode == "conv" else f"_{a.ort_mode}"
         info["ort"] = quantize_ort(src, xs, src.with_name(src.stem + f".int8_ort{suffix}.onnx"), a.percentile,

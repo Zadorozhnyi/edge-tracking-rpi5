@@ -29,7 +29,8 @@ Baseline - той самий донавчений детектор у PyTorch FP
 GPU VideoCore VII без CUDA і немає NPU, тож мережа рахується на 4 ядрах Cortex-A76. Замість TensorRT я порівнюю
 рантайми для CPU з того самого ONNX: ONNX Runtime, OpenVINO і NCNN; FP16 тут дає NCNN, INT8 - ONNX Runtime (QDQ),
 OpenVINO (NNCF) і NCNN. Мій NCNN FP16 на Pi 5 - 60.2 мс на мережу, на рівні 64-67 мс із заняття 17, і так само
-удвічі швидший за ONNX Runtime FP32 (122.2 мс; у занятті 64.4 проти 127 мс).
+удвічі швидший за ONNX Runtime FP32 (122.2 мс; у занятті 64.4 проти 127 мс). Сам шлях ONNX -> TensorRT (FP32, FP16,
+INT8) з того самого ONNX я перевірив окремо на GPU T4 у Colab - розділ "TensorRT на T4" нижче.
 
 ## Метрики
 
@@ -174,6 +175,35 @@ FP16 на ARM уже не дає 100 %, і це не помилка експор
 96.8 %. На якість це не впливає: різниця mAP NCNN FP16 до FP32 на Pi -0.03 п.п., CI містить нуль (нижче), HOTA та сама
 0.397. ONNX Runtime INT8 на Pi дає майже ті самі числа, що й на ноутбуці (60.3 проти 60.7 % при IoU 0.9, 89.2 проти
 89.1 % при 0.5), тобто квантована модель поводиться однаково на x86 і ARM.
+
+### TensorRT на T4 (Colab)
+
+У Pi 5 TensorRT немає, тож шлях ONNX -> TensorRT з умови треку перевіряю на GPU T4 у Colab
+(`colab/02_tensorrt_t4_colab.ipynb`, `scripts/trt_colab.py`, `results/trt_t4.json`): той самий ONNX, TensorRT
+11.4.0.106 (версія заняття 17), точність задає сам ONNX, як у занятті 17 (FP16-ONNX - експорт Ultralytics з тих самих
+ваг, INT8 - Q/DQ на згортках, `scripts/quantize.py --trt`, калібрування на тих самих 128 кадрах MDMT). T4 - не борт:
+числа тут - перевірка експорту й порядок швидкості, а не порівняння плат. Engine - лише мережа з входом уже в GPU,
+p50 за 5 раундів по черзі; виклик - з копіями numpy -> GPU -> numpy, як у пайплайні. mAP і збіг боксів - DET val
+(`results/detp_trt_*.json`, `results/parity_t4.json`), різниця - до PyTorch FP32 з 95 % CI.
+
+| Варіант | вхід | engine p50, мс | виклик з копіями, мс | mAP50-95 | різниця mAP, п.п. | recall < 32 px | збіг боксів, IoU >= 0.9 | з них >= 32 px |
+|---|---|---|---|---|---|---|---|---|
+| TensorRT FP32 | 640 x 640 | 3.59 | 4.63 | 0.151 | 0.00 | 0.381 | 100 % | 100 % |
+| TensorRT FP16 | 640 x 640 | 1.68 | 2.83 | 0.151 | -0.05 (-0.09...-0.02) | 0.381 | 97.9 % | 99.8 % |
+| TensorRT FP16 | 640 x 384 | 1.34 | 2.31 | 0.149 | -0.21 (-0.33...-0.07) | 0.378 | 89.7 % | 95.4 % |
+| TensorRT INT8: Q/DQ на згортках, решта FP32 | 640 x 640 | 3.25 | 4.32 | 0.142 | -0.96 (-1.14...-0.80) | 0.365 | 50.3 % | 87.2 % |
+
+- Експорт чесний: TensorRT FP32 дає ті самі бокси, що й PyTorch (100 % при IoU 0.9, різниця mAP нуль).
+- FP16 у 2.1 раза швидший за FP32 при -0.05 п.п. mAP. Збіг боксів 97.9 %, і половина лівих країв на сітці кроку FP16
+  (49.9 % проти 4.0 % у FP32) - той самий ефект, що й у FP16 на ARM у Pi. Для порівняння, у занятті 17 YOLO26n у
+  TensorRT FP16 на Jetson Orin Nano Super - 4.57 мс.
+- Вхід 640 x 384 швидший і тут: 1.34 проти 1.68 мс, але виграш на GPU менший, ніж на CPU Pi (1.25 проти 1.8 раза).
+  Збіг 89.7 % - не помилка експорту: еталон рахує квадратний вхід, а тут рамки зсуває вже інший паддінг.
+- INT8 з Q/DQ лише на згортках майже не швидший за FP32 (3.25 проти 3.59 мс) і вдвічі повільніший за FP16: у
+  строго типізованому TensorRT 11 решта графа лишається FP32, як і в ДЗ 16. Точність та сама, що в ONNX Runtime на CPU
+  з того самого файлу (0.142, `results/detp_int8_trt_ort.json`), а симетричні активації формату TensorRT втрачають
+  більше, ніж u8 для ONNX Runtime на x86 (-0.96 проти -0.57 п.п.).
+- Копії CPU <-> GPU додають близько 1 мс на виклик, тобто для FP16 на T4 це вже третина часу.
 
 ### Швидкість мережі на ноутбуці
 
@@ -527,9 +557,10 @@ scripts/pi_rect.sh        на Pi: вхід 640 x 384 - швидкість ме�
 scripts/pi_ladder.sh      на Pi: перевірка драбини деградації (L4, L3, L1)
 scripts/async_eval.py     метрики трекінгу живого режиму: детектор рідший за відео і з затримкою
 scripts/tiles_eval.py     тайли на DET val: mAP, recall за розміром і різниця з CI
+scripts/trt_colab.py      TensorRT на GPU NVIDIA (Colab T4): engine FP32 / FP16 / INT8, швидкість, точність, звірка
 scripts/health_log.sh     стан Pi раз на 5 с на карту (температура, частота, напруга)
 
-colab/                    ноутбук донавчання детектора в Colab
+colab/                    ноутбуки Colab: донавчання детектора (01) і TensorRT на T4 (02)
 configs/mediamtx.yml      MediaMTX: RTSP на вході, WebRTC для браузера
 docs/                     архітектура й бюджет затримки, план і файл презентації
 results/                  усі заміри в JSON, криві навчання (train_*.csv), лог здоров'я Pi
@@ -610,6 +641,7 @@ unzip edge_tracking_weights_v1.0.zip -d weights && unzip edge_tracking_weights_v
 | живий режим | `scripts/async_eval.py --det-ms 108.4`, `scripts/async_eval.py --model weights/yolo26n_visdrone_640x384.onnx --tag rect384 --det-ms 67.1` | `async_eval*.json` |
 | тайли | `scripts/tiles_eval.py`, `scripts/async_eval.py --model weights/yolo26n_visdrone_640x384.onnx --tag tiles --tiles`, на Pi `scripts/track_eval.py ... --tiles` | `tiles_eval.json`, `async_eval_tiles.json`, `track_pi_cooler_e2e_rect_tiles_ncnn_t4.json` |
 | драбина деградації на Pi | на Pi `scripts/pi_ladder.sh` | `live_pi_ladder_*.json` |
+| TensorRT на T4 | `scripts/quantize.py --trt`, потім `colab/02_tensorrt_t4_colab.ipynb` у Colab (T4) | `trt_t4.json`, `detp_trt_*.json`, `parity_t4.json`, `quant_yolo26n_visdrone_trt.json` |
 | затримка кадру на Pi | на Pi `scripts/track_eval.py ... --backend ncnn --threads 3 --prefetch 1 --tag pi_cooler_e2e_ncnn_t3_pf1` | `track_pi_cooler_e2e_ncnn_t3_pf1.json` |
 | живе демо | на Pi `scripts/live.py ... --mode async --out rtsp --seconds 120 --tag pi_demo_async` | `live_pi_demo_async.json` |
 | підсумкова таблиця | `scripts/summary.py` | `summary.md` і блок у README |

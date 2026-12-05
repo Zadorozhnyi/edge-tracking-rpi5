@@ -43,6 +43,11 @@ VARIANTS = {
     "pi_int8_ort_full": ("Pi 5: ONNX Runtime INT8 (full)", "onnxruntime", W / "yolo26n_visdrone.int8_ort_full.onnx"),
     "pi_int8_ncnn_percentile": ("Pi 5: NCNN INT8 percentile", "ncnn",
                                 W / "yolo26n_visdrone_ncnn_model_int8_percentile"),
+    # GPU NVIDIA (Colab T4), scripts/trt_colab.py
+    "trt_fp32": ("T4: TensorRT FP32", "tensorrt", ONNX),
+    "trt_fp16": ("T4: TensorRT FP16", "tensorrt", W / "yolo26n_visdrone_fp16.onnx"),
+    "trt_rect_fp16": ("T4: TensorRT FP16, вхід 640 x 384", "tensorrt", W / "yolo26n_visdrone_640x384_fp16.onnx"),
+    "trt_int8": ("T4: TensorRT INT8 (Q/DQ, решта FP32)", "tensorrt", W / "yolo26n_visdrone.int8_trt.onnx"),
 }
 LAPTOP = ["ort_fp32", "ov_default", "ncnn", "int8_ort_full", "int8_ov", "int8_ncnn_percentile", "int8_ncnn_kl"]
 

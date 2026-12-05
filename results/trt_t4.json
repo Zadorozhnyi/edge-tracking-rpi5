@@ -1,0 +1,116 @@
+{
+ "env": {
+  "gpu": "Tesla T4, 580.82.07",
+  "tensorrt": "11.4.0.106",
+  "torch": "2.14.1+cu130",
+  "cuda": "13.0",
+  "ultralytics": "8.4.189",
+  "python": "3.13.16"
+ },
+ "variants": {
+  "trt_fp32": {
+   "onnx": "yolo26n_visdrone.onnx",
+   "build_s": 0.5,
+   "plan_mb": 85.86,
+   "input": [
+    640,
+    640
+   ],
+   "input_dtype": "float32",
+   "engine_ms": {
+    "p50": 3.587,
+    "p50_min": 3.563,
+    "p50_max": 3.652,
+    "p99": 3.731,
+    "rounds": 5,
+    "iters": 300
+   },
+   "call_with_copies_ms": {
+    "p50": 4.626,
+    "p50_min": 4.591,
+    "p50_max": 4.673,
+    "p99": 5.636,
+    "rounds": 5,
+    "iters": 300
+   }
+  },
+  "trt_fp16": {
+   "onnx": "yolo26n_visdrone_fp16.onnx",
+   "build_s": 0.1,
+   "plan_mb": 52.69,
+   "input": [
+    640,
+    640
+   ],
+   "input_dtype": "float16",
+   "engine_ms": {
+    "p50": 1.684,
+    "p50_min": 1.667,
+    "p50_max": 1.891,
+    "p99": 3.032,
+    "rounds": 5,
+    "iters": 300
+   },
+   "call_with_copies_ms": {
+    "p50": 2.828,
+    "p50_min": 2.798,
+    "p50_max": 3.121,
+    "p99": 5.159,
+    "rounds": 5,
+    "iters": 300
+   }
+  },
+  "trt_rect_fp16": {
+   "onnx": "yolo26n_visdrone_640x384_fp16.onnx",
+   "build_s": 0.1,
+   "plan_mb": 34.52,
+   "input": [
+    640,
+    384
+   ],
+   "input_dtype": "float16",
+   "engine_ms": {
+    "p50": 1.344,
+    "p50_min": 1.334,
+    "p50_max": 1.382,
+    "p99": 2.283,
+    "rounds": 5,
+    "iters": 300
+   },
+   "call_with_copies_ms": {
+    "p50": 2.308,
+    "p50_min": 2.245,
+    "p50_max": 2.98,
+    "p99": 3.999,
+    "rounds": 5,
+    "iters": 300
+   }
+  },
+  "trt_int8": {
+   "onnx": "yolo26n_visdrone.int8_trt.onnx",
+   "build_s": 100.0,
+   "plan_mb": 70.77,
+   "input": [
+    640,
+    640
+   ],
+   "input_dtype": "float32",
+   "engine_ms": {
+    "p50": 3.254,
+    "p50_min": 3.216,
+    "p50_max": 3.746,
+    "p99": 5.487,
+    "rounds": 5,
+    "iters": 300
+   },
+   "call_with_copies_ms": {
+    "p50": 4.318,
+    "p50_min": 4.296,
+    "p50_max": 4.345,
+    "p99": 5.666,
+    "rounds": 5,
+    "iters": 300
+   }
+  }
+ }
+}
