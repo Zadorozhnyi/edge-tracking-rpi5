@@ -1,10 +1,12 @@
-"""Температура, частота й прапорці троттлінгу під час заміру, раз на секунду у фоновому потоці.
+"""Температура, частота, прапорці троттлінгу й потужність під час заміру, раз на секунду у фоновому потоці.
 
-На Raspberry Pi - vcgencmd (measure_temp, measure_clock arm, get_throttled), на іншому Linux - /sys/class/thermal і
-cpufreq. Без цього числа з Pi без кулера читати не можна: швидкість залежить від того, чи встигла плата скинути частоту.
+На Raspberry Pi - vcgencmd (measure_temp, measure_clock arm, get_throttled, pmic_read_adc), на іншому Linux -
+/sys/class/thermal і cpufreq. Потужність - сума V·I по рейках PMIC, як у скрипті заняття 17: це SoC, пам'ять і
+периферія за PMIC, без втрат блока живлення й USB, тож це нижня межа споживання плати. Без цього числа з Pi без кулера читати не можна: швидкість залежить від того, чи встигла плата скинути частоту.
 """
 from __future__ import annotations
 
+import re
 import subprocess
 import threading
 import time
@@ -22,6 +24,15 @@ def _vc(*args) -> str | None:
         return None
 
 
+def pmic_watts() -> float | None:
+    txt = _vc("pmic_read_adc")
+    if not txt:
+        return None
+    amps = dict(re.findall(r"(\S+)_A current\(\d+\)=([\d.]+)A", txt))
+    volts = dict(re.findall(r"(\S+)_V volt\(\d+\)=([\d.]+)V", txt))
+    return round(sum(float(a) * float(volts[k]) for k, a in amps.items() if k in volts), 3) if amps else None
+
+
 def sample() -> dict:
     s = {"t": time.time()}
     temp = _vc("measure_temp")
@@ -29,6 +40,9 @@ def sample() -> dict:
         s["temp_c"] = float(temp.split("=")[1].split("'")[0])
         s["arm_mhz"] = int(_vc("measure_clock", "arm").split("=")[1]) // 1_000_000
         s["throttled"] = int(_vc("get_throttled").split("=")[1], 16)
+        w = pmic_watts()
+        if w is not None:
+            s["pmic_w"] = w
         return s
     zones = [float(p.read_text()) / 1000 for p in Path("/sys/class/thermal").glob("thermal_zone*/temp")]
     if zones:
@@ -76,4 +90,8 @@ class ThermalLog:
             out["throttled_hex"] = hex(flags)
             out["throttled_now"] = [n for b, n in THROTTLE_BITS.items() if flags & (1 << b)]
             out["throttled_since_boot"] = [n for b, n in THROTTLE_BITS.items() if flags & (1 << (b + 16))]
+        w = [x["pmic_w"] for x in s if "pmic_w" in x]
+        if w:
+            out["pmic_w_mean"] = round(sum(w) / len(w), 3)
+            out["pmic_w_max"] = max(w)
         return out

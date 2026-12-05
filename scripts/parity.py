@@ -71,10 +71,12 @@ def iou_1n(b, boxes):
     return inter / (a + (boxes[:, 2] - boxes[:, 0]) * (boxes[:, 3] - boxes[:, 1]) - inter + 1e-9)
 
 
-def compare(ref, test, gt, conf, iou_thr=0.9):
+def compare(ref, test, gt, conf, iou_thr=0.9, test_conf=None):
+    """test_conf нижче за conf - запас порогу: бокс, чий score у варіанті ледь опустився під conf, не рахується втратою."""
+    test_conf = conf if test_conf is None else test_conf
     ok, ds, small, n_test = [], [], [], 0
     for r, d, (img, *_) in zip(ref, test, gt):
-        r, d = r[r[:, 4] >= conf], d[d[:, 4] >= conf]
+        r, d = r[r[:, 4] >= conf], d[d[:, 4] >= test_conf]
         n_test += len(d)
         r = r[np.argsort(-r[:, 4])]
         used = np.zeros(len(d), bool)
@@ -90,10 +92,26 @@ def compare(ref, test, gt, conf, iou_thr=0.9):
             ok.append(hit)
             ds.append(dscore)
     ok, ds, small = np.array(ok), np.array(ds), np.array(small)
-    return {"conf": conf, "iou": iou_thr, "n_ref": int(len(ok)), "match_pct": round(100 * ok.mean(), 2),
+    return {"conf": conf, "test_conf": test_conf, "iou": iou_thr, "n_ref": int(len(ok)),
+            "match_pct": round(100 * ok.mean(), 2),
             "n_ref_small": int(small.sum()), "match_small_pct": round(100 * ok[small].mean(), 2),
+            "match_large_pct": round(100 * ok[~small].mean(), 2),
             "n_test": int(n_test), "extra_test_pct": round(100 * (n_test - ok.sum()) / max(n_test, 1), 2),
             "dscore_mean": round(float(np.nanmean(ds)), 6), "dscore_max": round(float(np.nanmax(ds)), 6)}
+
+
+def fp16_grid_pct(test, gt, conf=0.1):
+    """Частка лівих країв x1 у межах 256-512 px входу 640, що лежать на сітці 0.25 px - кроці FP16 у цьому діапазоні.
+
+    Якщо голова рахує координати у FP16, частка близька до половини, у FP32 - кілька відсотків (випадковий збіг).
+    """
+    hit = []
+    for d, (img, *_) in zip(test, gt):
+        x = d[d[:, 4] >= conf, 0] * pipeline.IMGSZ / max(img_wh(img))   # по x паддінгу немає: кадри VisDrone широкі
+        x = x[(x >= 256) & (x < 512)]
+        hit.append(np.abs(x * 4 - np.round(x * 4)) < 0.02)
+    hit = np.concatenate(hit)
+    return round(100 * float(hit.mean()), 1)
 
 
 _WH = {}
@@ -140,14 +158,19 @@ def main():
     rows = []
     for tag in a.tags:
         test, dev = predictions(tag, gt, a.threads)
-        for conf, iou in ((0.25, 0.9), (0.1, 0.9), (0.25, 0.5)):   # 0.5 - чи бокс є взагалі, лише зсунутий
-            rows.append({"tag": tag, "variant": VARIANTS[tag][0], "device": dev, **compare(ref, test, gt, conf, iou)})
+        grid = fp16_grid_pct(test, gt)
+        # 0.5 - чи бокс є взагалі, лише зсунутий; test_conf 0.2 - скільки втрат дає лише перетин порогу 0.25
+        for conf, iou, tc in ((0.25, 0.9, None), (0.1, 0.9, None), (0.25, 0.5, None), (0.25, 0.9, 0.2)):
+            rows.append({"tag": tag, "variant": VARIANTS[tag][0], "device": dev, "fp16_grid_pct": grid,
+                         **compare(ref, test, gt, conf, iou, tc)})
             r = rows[-1]
-            print(f"{tag} conf {conf} IoU {iou}: збіг {r['match_pct']} % ({r['n_ref']} боксів), малі "
+            print(f"{tag} conf {conf}/{r['test_conf']} IoU {iou}: збіг {r['match_pct']} % ({r['n_ref']} боксів), малі "
                   f"{r['match_small_pct']} % ({r['n_ref_small']}), зайві {r['extra_test_pct']} %, "
-                  f"|dscore| {r['dscore_mean']} (макс {r['dscore_max']})")
+                  f"|dscore| {r['dscore_mean']} (макс {r['dscore_max']}), великі {r['match_large_pct']} %, сітка FP16 {grid} %")
     res = {"protocol": "еталон PyTorch FP32; збіг - той самий клас і IoU >= 0.9 (додатково 0.5), жадібно за спаданням score еталона; "
-                       "малі - сторона < 32 px на вході 640; зайві - бокси варіанта без пари в еталоні",
+                       "малі - сторона < 32 px на вході 640; зайві - бокси варіанта без пари в еталоні; "
+                       "test_conf < conf - запас порогу для боксів варіанта; fp16_grid_pct - частка x1 у 256-512 px входу "
+                       "на сітці 0.25 px (крок FP16)",
            "frames": len(gt), "reference_device": ref_dev, "rows": rows}
     if a.device == "laptop":
         import openvino as ov

@@ -1,0 +1,21 @@
+{
+ "tag": "pi_cooler_idle",
+ "device": "Raspberry Pi 5 Model B Rev 1.0",
+ "load1_at_start": 0.17,
+ "mode": "idle",
+ "seconds": 60.0,
+ "thermal": {
+  "temp_start_c": 37.8,
+  "temp_max_c": 37.8,
+  "temp_end_c": 34.0,
+  "seconds": 60.0,
+  "samples": 59,
+  "arm_mhz_min": 1500,
+  "arm_mhz_max": 2400,
+  "throttled_hex": "0x0",
+  "throttled_now": [],
+  "throttled_since_boot": [],
+  "pmic_w_mean": 2.14,
+  "pmic_w_max": 3.339
+ }
+}
