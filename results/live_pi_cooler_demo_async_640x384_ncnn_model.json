@@ -1,0 +1,68 @@
+{
+ "tag": "pi_cooler_demo_async_640x384_ncnn_model",
+ "device": "Raspberry Pi 5 Model B Rev 1.0",
+ "backend": "ncnn",
+ "model": "yolo26n_visdrone_640x384_ncnn_model",
+ "threads": 3,
+ "mode": "async",
+ "encoder_threads": 1,
+ "source": "uav0000086_00000_v",
+ "source_fps": 30.0,
+ "out": "rtsp",
+ "stream_size": [
+  960,
+  540
+ ],
+ "versions": {
+  "python": "3.13.5",
+  "opencv": "5.1.0",
+  "numpy": "2.4.6",
+  "torch": "2.14.1+cpu",
+  "ultralytics": "8.4.189",
+  "onnxruntime": "1.32.0",
+  "openvino": "2026.4.1-22982-e213a147257-releases/2026/4",
+  "ncnn": "1.0.20261020"
+ },
+ "stats": {
+  "e2e": {
+   "p50": 5.51,
+   "p99": 14.77
+  },
+  "draw": {
+   "p50": 2.88,
+   "p99": 10.24
+  },
+  "publish": {
+   "p50": 2.04,
+   "p99": 7.64
+  },
+  "track_age_frames": {
+   "p50": 4.0,
+   "p99": 5.0
+  },
+  "detector_ms": {
+   "p50": 67.1,
+   "p99": 89.89
+  },
+  "shown": 3602,
+  "produced": 3602,
+  "seconds": 120.0,
+  "fps": 30.01,
+  "detector_hz": 14.61,
+  "dropped_pct": 0.0
+ },
+ "thermal": {
+  "temp_start_c": 36.7,
+  "temp_max_c": 55.4,
+  "temp_end_c": 53.8,
+  "seconds": 121.4,
+  "samples": 117,
+  "arm_mhz_min": 2400,
+  "arm_mhz_max": 2400,
+  "throttled_hex": "0x0",
+  "throttled_now": [],
+  "throttled_since_boot": [],
+  "pmic_w_mean": 5.378,
+  "pmic_w_max": 8.3
+ }
+}

@@ -1,0 +1,122 @@
+{
+ "tag": "pi_ladder_l3_l4",
+ "device": "Raspberry Pi 5 Model B Rev 1.0",
+ "backend": "ncnn",
+ "model": "yolo26n_visdrone_640x384_ncnn_model",
+ "threads": 3,
+ "mode": "async",
+ "ladder": true,
+ "encoder_threads": 1,
+ "source": "uav0000086_00000_v",
+ "source_fps": 30.0,
+ "out": "rtsp",
+ "stream_size": [
+  960,
+  540
+ ],
+ "versions": {
+  "python": "3.13.5",
+  "opencv": "5.1.0",
+  "numpy": "2.4.6",
+  "torch": "2.14.1+cpu",
+  "ultralytics": "8.4.189",
+  "onnxruntime": "1.32.0",
+  "openvino": "2026.4.1-22982-e213a147257-releases/2026/4",
+  "ncnn": "1.0.20261020"
+ },
+ "stats": {
+  "e2e": {
+   "p50": 5.54,
+   "p99": 16.53
+  },
+  "draw": {
+   "p50": 3.03,
+   "p99": 9.6
+  },
+  "publish": {
+   "p50": 1.92,
+   "p99": 8.54
+  },
+  "track_age_frames": {
+   "p50": 4.0,
+   "p99": 76.78
+  },
+  "detector_ms": {
+   "p50": 66.21,
+   "p99": 87.84
+  },
+  "shown": 2023,
+  "produced": 2102,
+  "seconds": 70.0,
+  "fps": 28.9,
+  "detector_hz": 13.84,
+  "dropped_pct": 3.8,
+  "ladder": {
+   "events": [
+    [
+     1.41,
+     "L4",
+     "on",
+     "вік треків 43 кадрів"
+    ],
+    [
+     1.47,
+     "L4",
+     "off",
+     "вік треків 2 кадрів"
+    ],
+    [
+     20.97,
+     "L4",
+     "on",
+     "вік треків 31 кадрів"
+    ],
+    [
+     23.2,
+     "L4",
+     "off",
+     "вік треків 3 кадрів"
+    ],
+    [
+     39.8,
+     "L3",
+     "on",
+     "відправка кадру не пройшла"
+    ],
+    [
+     52.15,
+     "L3",
+     "off",
+     "2 с без збоїв"
+    ]
+   ],
+   "seconds_in": {
+    "L1": 0.0,
+    "L3": 12.2,
+    "L4": 2.3
+   },
+   "config": {
+    "l1_hot": 80.0,
+    "l1_cool": 70.0,
+    "l1_cool_s": 30.0,
+    "l1_hz": 4.0,
+    "l4_age": 30,
+    "l3_retry_s": 2.0
+   }
+  }
+ },
+ "thermal": {
+  "temp_start_c": 33.4,
+  "temp_max_c": 51.6,
+  "temp_end_c": 50.5,
+  "seconds": 71.5,
+  "samples": 70,
+  "arm_mhz_min": 1800,
+  "arm_mhz_max": 2400,
+  "throttled_hex": "0x0",
+  "throttled_now": [],
+  "throttled_since_boot": [],
+  "pmic_w_mean": 5.111,
+  "pmic_w_max": 8.303
+ }
+}

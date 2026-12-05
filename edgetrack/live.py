@@ -7,6 +7,7 @@ H.264 через ffmpeg у RTSP, звідки MediaMTX віддає його б�
 """
 from __future__ import annotations
 
+import json
 import subprocess
 import threading
 import time
@@ -16,7 +17,7 @@ from pathlib import Path
 import cv2
 import numpy as np
 
-from .pipeline import Letterbox, decode, make_tracker
+from .pipeline import Letterbox, decode, input_size, make_tracker
 
 PALETTE = [(56, 56, 255), (151, 157, 255), (31, 112, 255), (29, 178, 255), (49, 210, 207), (10, 249, 72),
            (23, 204, 146), (134, 219, 61), (52, 147, 26), (187, 212, 0), (168, 153, 44), (255, 194, 0)]
@@ -179,9 +180,12 @@ class RtspPublisher:
     def close(self):
         try:
             self.p.stdin.close()
-        except (BrokenPipeError, ConnectionResetError):
+        except (BrokenPipeError, ConnectionResetError, ValueError):
             pass
-        self.p.wait(timeout=10)
+        try:
+            self.p.wait(timeout=3)
+        except subprocess.TimeoutExpired:
+            self.p.kill()
 
 
 def run(source: LatestSource, backend, names: dict, publisher, seconds: float, conf: float = 0.1, classes=None,
@@ -198,7 +202,7 @@ def run(source: LatestSource, backend, names: dict, publisher, seconds: float, c
             break
         frame, last, t_cap = got
         if lb is None:
-            lb = Letterbox(frame.shape[1], frame.shape[0])
+            lb = Letterbox(frame.shape[1], frame.shape[0], input_size(backend))
         ta = time.perf_counter()
         y = backend(lb(frame))
         tb = time.perf_counter()
@@ -236,8 +240,11 @@ class AsyncTracker:
     кожен кадр джерела з останніми треками, зсуваючи їх на швидкість, оцінену з двох останніх оновлень треку.
     Так відео йде з частотою джерела, а детектор - з тією, яку тягне пристрій."""
 
-    def __init__(self, backend, conf: float = 0.1, classes=None, frame_rate: int = 30, max_extrapolate: int = 15):
+    def __init__(self, backend, conf: float = 0.1, classes=None, frame_rate: int = 30, max_extrapolate: int = 15,
+                 stall: tuple[float, float] | None = None):
         self.backend, self.conf, self.classes = backend, conf, classes
+        self.min_period = 0.0          # стеля частоти детектора (L1), 0 - без стелі
+        self.stall, self.t_start = stall, time.monotonic()     # (на якій секунді, скільки) - штучне зависання для L4
         self.track, self.max_extra = make_tracker(frame_rate), max_extrapolate
         self.cv = threading.Condition()
         self.job, self.result, self.vel, self.prev = None, (np.zeros((0, 7), np.float32), 0), {}, {}
@@ -258,9 +265,12 @@ class AsyncTracker:
                     return
                 frame, seq = self.job
                 self.job = None
+            if self.stall and time.monotonic() - self.t_start >= self.stall[0]:
+                time.sleep(self.stall[1])
+                self.stall = None
             t = time.perf_counter()
             if self.lb is None:
-                self.lb = Letterbox(frame.shape[1], frame.shape[0])
+                self.lb = Letterbox(frame.shape[1], frame.shape[0], input_size(self.backend))
             det = decode(self.backend(self.lb(frame)), conf=self.conf, classes=self.classes)
             det[:, :4] = self.lb.unmap(det[:, :4])
             tr = np.asarray(self.track(det, frame.shape), dtype=np.float32).reshape(-1, 8)[:, :7]
@@ -276,6 +286,9 @@ class AsyncTracker:
                 self.result, self.vel, self.prev = (tr, seq), vel, prev
                 self.updates += 1
                 self.times.append((time.perf_counter() - t) * 1000)
+            rest = self.min_period - (time.perf_counter() - t)
+            if rest > 0:
+                time.sleep(rest)
 
     def tracks_at(self, seq: int) -> np.ndarray:
         """Треки останнього оновлення, зсунуті до кадру seq (не далі max_extrapolate кадрів)."""
@@ -299,10 +312,18 @@ class AsyncTracker:
 
 
 def run_async(source: LatestSource, backend, names: dict, publisher, seconds: float, conf: float = 0.1, classes=None,
-              scale: float = 0.5, frame_rate: int = 30) -> dict:
+              scale: float = 0.5, frame_rate: int = 30, ladder=None, sensor=None, make_publisher=None,
+              tracks_log=None, stall=None) -> dict:
     """Відео з частотою джерела, детектор асинхронно. Статистика: к/с відео й детектора, затримка показу кадру,
-    вік треків на кадрі (на скільки кадрів позаду детекція, яку малює головний цикл)."""
-    worker = AsyncTracker(backend, conf, classes, frame_rate)
+    вік треків на кадрі (на скільки кадрів позаду детекція, яку малює головний цикл).
+
+    ladder (edgetrack.ladder.Ladder) вмикає драбину деградації: sensor() дає останній показ датчиків (L1),
+    make_publisher() створює відправника заново після обриву (L3), tracks_log - файл, куди йдуть треки, поки каналу
+    немає. stall = (секунда, тривалість) - штучне зависання детектора, щоб перевірити L4.
+    """
+    worker = AsyncTracker(backend, conf, classes, frame_rate, stall=stall)
+    log = open(tracks_log, "a") if tracks_log and ladder else None
+    t_sensor, link_lost = 0.0, 0
     last, stats = 0, {k: [] for k in ("e2e", "draw", "publish", "track_age_frames")}
     t0 = time.perf_counter()
     p0 = max(source.produced - 1, 0)  # кадри до старту заміру не рахую, крім того, що вже чекає в буфері
@@ -317,22 +338,49 @@ def run_async(source: LatestSource, backend, names: dict, publisher, seconds: fl
         tr = worker.tracks_at(last)
         with worker.cv:
             age = last - worker.result[1]
+        if ladder:
+            ladder.tick()
+            if sensor and ta - t_sensor >= 1.0:
+                ladder.thermal(sensor())
+                t_sensor = ta
+            worker.min_period = 1.0 / ladder.l1_hz if ladder.on["L1"] else 0.0
+            ladder.track_age(age)
+            if ladder.on["L4"]:
+                tr = tr[:0]               # старі рамки на живому відео вводять в оману: краще без них
         fps_hist.append(ta)
         fps_hist = [t for t in fps_hist if ta - t < 1.0]
         det_fps = worker.updates / max(ta - t0, 1e-6)
         hud = f"video {len(fps_hist)} fps | detector {det_fps:.1f} Hz | tracks {len(tr)} | track age {age} fr"
+        if ladder and any(ladder.on.values()):
+            hud += " | " + " ".join(k for k, v in ladder.on.items() if v)
+            if ladder.on["L4"]:
+                hud += " DETECTOR STALLED"
         img = draw(frame, tr, names, hud, scale)
         tb = time.perf_counter()
+        if ladder and ladder.on["L3"]:
+            log and log.write(json.dumps({"seq": last, "t": round(ta - t0, 3),
+                                          "tracks": np.round(tr, 1).tolist()}) + "\n")
+            if make_publisher and ladder.should_retry():
+                publisher.close()
+                publisher = make_publisher()
         try:
             publisher.publish(img)
-        except (BrokenPipeError, ConnectionResetError):
-            break
+            if ladder:
+                ladder.link_ok()
+        except (BrokenPipeError, ConnectionResetError, ValueError):
+            if not (ladder and make_publisher):
+                break
+            if not ladder.on["L3"]:
+                link_lost += 1
+            ladder.link_failed("відправка кадру не пройшла")
         tc = time.perf_counter()
         for k, v in (("e2e", (tc - t_cap) * 1000), ("draw", (tb - ta) * 1000), ("publish", (tc - tb) * 1000),
                      ("track_age_frames", age)):
             stats[k].append(v)
         shown += 1
     worker.stop()
+    if log:
+        log.close()
     wall = time.perf_counter() - t0
     out = {k: {"p50": round(float(np.percentile(v, 50)), 2), "p99": round(float(np.percentile(v, 99)), 2)}
            for k, v in stats.items() if v}
@@ -342,4 +390,7 @@ def run_async(source: LatestSource, backend, names: dict, publisher, seconds: fl
     out.update(shown=shown, produced=source.produced - p0, seconds=round(wall, 1), fps=round(shown / wall, 2),
                detector_hz=round(worker.updates / wall, 2),
                dropped_pct=round(100 * (1 - shown / max(source.produced - p0, 1)), 1))
+    if ladder:
+        out["ladder"] = ladder.summary()
+    out["publisher"] = publisher        # останній відправник (після L3 - новий), його закриває викликач
     return out

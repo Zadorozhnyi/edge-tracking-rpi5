@@ -101,5 +101,7 @@ def evaluate(runs: dict[str, dict[str, list[np.ndarray]]], work: Path, frame_siz
             c = per[name]["pedestrian"]
             out[tracker][name] = dict(HOTA=float(c["HOTA"]["HOTA"].mean()), DetA=float(c["HOTA"]["DetA"].mean()),
                                       AssA=float(c["HOTA"]["AssA"].mean()), MOTA=float(c["CLEAR"]["MOTA"]),
-                                      IDF1=float(c["Identity"]["IDF1"]), IDSW=int(c["CLEAR"]["IDSW"]))
+                                      IDF1=float(c["Identity"]["IDF1"]), IDSW=int(c["CLEAR"]["IDSW"]),
+                                      DetRe=float(c["HOTA"]["DetRe"].mean()), DetPr=float(c["HOTA"]["DetPr"].mean()),
+                                      FP=int(c["CLEAR"]["CLR_FP"]), FN=int(c["CLEAR"]["CLR_FN"]))
     return out

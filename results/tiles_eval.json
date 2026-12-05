@@ -1,0 +1,147 @@
+{
+ "model": "yolo26n_visdrone_640x384.onnx",
+ "backend": "openvino",
+ "frames": 548,
+ "overlap": 0.1,
+ "merge_nms_iou": 0.6,
+ "rows": [
+  {
+   "variant": "full",
+   "calls_per_frame": 1,
+   "map50_95": 0.1492,
+   "map50": 0.2729,
+   "recall_by_size_conf025": {
+    "tiny": {
+     "recall": 0.2831,
+     "found": 7675,
+     "n_gt": 27108
+    },
+    "small": {
+     "recall": 0.663,
+     "found": 5781,
+     "n_gt": 8719
+    },
+    "medium": {
+     "recall": 0.8395,
+     "found": 2432,
+     "n_gt": 2897
+    },
+    "large": {
+     "recall": 0.7143,
+     "found": 25,
+     "n_gt": 35
+    },
+    "lt32": {
+     "recall": 0.3756,
+     "found": 13456,
+     "n_gt": 35827
+    }
+   },
+   "wall_s": 51.8
+  },
+  {
+   "variant": "tiles2x2",
+   "calls_per_frame": 4,
+   "map50_95": 0.2017,
+   "map50": 0.362,
+   "recall_by_size_conf025": {
+    "tiny": {
+     "recall": 0.4581,
+     "found": 12418,
+     "n_gt": 27108
+    },
+    "small": {
+     "recall": 0.7324,
+     "found": 6386,
+     "n_gt": 8719
+    },
+    "medium": {
+     "recall": 0.8405,
+     "found": 2435,
+     "n_gt": 2897
+    },
+    "large": {
+     "recall": 0.5429,
+     "found": 19,
+     "n_gt": 35
+    },
+    "lt32": {
+     "recall": 0.5249,
+     "found": 18804,
+     "n_gt": 35827
+    }
+   },
+   "wall_s": 165.4,
+   "vs_full": {
+    "d_map50_95": 0.0526,
+    "d_map50_95_ci": [
+     0.0484,
+     0.0592
+    ],
+    "d_recall_lt32": 0.1493,
+    "d_recall_lt32_ci": [
+     0.1443,
+     0.1551
+    ],
+    "n_boot": 200,
+    "d_recall_lt16": 0.175,
+    "d_recall_lt16_ci": [
+     0.1692,
+     0.1821
+    ]
+   }
+  },
+  {
+   "variant": "tiles2x2_full",
+   "calls_per_frame": 5,
+   "map50_95": 0.2083,
+   "map50": 0.3688,
+   "recall_by_size_conf025": {
+    "tiny": {
+     "recall": 0.4788,
+     "found": 12980,
+     "n_gt": 27108
+    },
+    "small": {
+     "recall": 0.7688,
+     "found": 6703,
+     "n_gt": 8719
+    },
+    "medium": {
+     "recall": 0.8795,
+     "found": 2548,
+     "n_gt": 2897
+    },
+    "large": {
+     "recall": 0.7429,
+     "found": 26,
+     "n_gt": 35
+    },
+    "lt32": {
+     "recall": 0.5494,
+     "found": 19683,
+     "n_gt": 35827
+    }
+   },
+   "wall_s": 188.6,
+   "vs_full": {
+    "d_map50_95": 0.0591,
+    "d_map50_95_ci": [
+     0.0553,
+     0.0633
+    ],
+    "d_recall_lt32": 0.1738,
+    "d_recall_lt32_ci": [
+     0.1698,
+     0.179
+    ],
+    "n_boot": 200,
+    "d_recall_lt16": 0.1957,
+    "d_recall_lt16_ci": [
+     0.191,
+     0.2014
+    ]
+   }
+  }
+ ]
+}

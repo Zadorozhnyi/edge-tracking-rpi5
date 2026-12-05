@@ -1,0 +1,97 @@
+{
+ "tag": "pi_cooler_rect_t4",
+ "device": "Raspberry Pi 5 Model B Rev 1.0",
+ "threads": 4,
+ "cores": [
+  0,
+  1,
+  2,
+  3
+ ],
+ "versions": {
+  "python": "3.13.5",
+  "opencv": "5.1.0",
+  "numpy": "2.4.6",
+  "torch": "2.14.1+cpu",
+  "ultralytics": "8.4.189",
+  "onnxruntime": "1.32.0",
+  "openvino": "2026.4.1-22982-e213a147257-releases/2026/4",
+  "ncnn": "1.0.20261020"
+ },
+ "protocol": {
+  "warmup": 20,
+  "iters": 100,
+  "rounds": 5,
+  "what": "лише мережа: вхід 1 x 3 x 640 x 640, синхронний виклик, без пре- і постпроцесингу"
+ },
+ "power_before": {
+  "governor": "ondemand",
+  "scaling_max_mhz": 2400,
+  "load1": 0.34,
+  "temp": "temp=34.5'C",
+  "throttled": "throttled=0x0",
+  "arm_clock": "frequency(0)=2400023808"
+ },
+ "power_after": {
+  "governor": "ondemand",
+  "scaling_max_mhz": 2400,
+  "load1": 3.27,
+  "temp": "temp=58.7'C",
+  "throttled": "throttled=0x0",
+  "arm_clock": "frequency(0)=2400033792"
+ },
+ "thermal": {
+  "temp_start_c": 34.0,
+  "temp_max_c": 67.0,
+  "temp_end_c": 65.9,
+  "seconds": 104.9,
+  "samples": 102,
+  "arm_mhz_min": 2400,
+  "arm_mhz_max": 2400,
+  "throttled_hex": "0x0",
+  "throttled_now": [],
+  "throttled_since_boot": [],
+  "pmic_w_mean": 7.144,
+  "pmic_w_max": 10.913
+ },
+ "variants": {
+  "ncnn": "ncnn:weights/yolo26n_visdrone_ncnn_model",
+  "ncnn_rect": "ncnn:weights/yolo26n_visdrone_640x384_ncnn_model",
+  "ov": "openvino:weights/yolo26n_visdrone.onnx",
+  "ov_rect": "openvino:weights/yolo26n_visdrone_640x384.onnx"
+ },
+ "results": {
+  "ncnn": {
+   "p50": 59.22,
+   "p50_min": 58.393,
+   "p50_max": 59.377,
+   "p99": 103.004,
+   "rounds": 5,
+   "iters": 100
+  },
+  "ncnn_rect": {
+   "p50": 33.362,
+   "p50_min": 32.937,
+   "p50_max": 33.437,
+   "p99": 71.87,
+   "rounds": 5,
+   "iters": 100
+  },
+  "ov": {
+   "p50": 61.033,
+   "p50_min": 60.769,
+   "p50_max": 61.131,
+   "p99": 83.846,
+   "rounds": 5,
+   "iters": 100
+  },
+  "ov_rect": {
+   "p50": 36.572,
+   "p50_min": 36.439,
+   "p50_max": 36.605,
+   "p99": 55.228,
+   "rounds": 5,
+   "iters": 100
+  }
+ }
+}

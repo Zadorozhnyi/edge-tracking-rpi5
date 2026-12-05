@@ -21,6 +21,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from edgetrack import live, pipeline, visdrone  # noqa: E402
 from edgetrack.env import device_name, physical_cores, versions  # noqa: E402
+from edgetrack.ladder import Ladder  # noqa: E402
 from edgetrack.thermal import ThermalLog  # noqa: E402
 
 
@@ -41,7 +42,16 @@ def main():
                     help="sync - кадр показується після своєї детекції, async - відео з частотою джерела, детектор окремо")
     ap.add_argument("--encoder-threads", type=int, default=1)
     ap.add_argument("--tag")
+    ap.add_argument("--ladder", action="store_true", help="драбина деградації L1 / L3 / L4 (лише --mode async)")
+    ap.add_argument("--l1-hot", type=float, default=80.0, help="L1: вмикати вище цієї температури, °C")
+    ap.add_argument("--l1-cool", type=float, default=70.0, help="L1: вимикати нижче цієї температури ...")
+    ap.add_argument("--l1-cool-s", type=float, default=30.0, help="... протягом стількох секунд")
+    ap.add_argument("--l1-hz", type=float, default=4.0, help="L1: стеля частоти детектора, Гц")
+    ap.add_argument("--stall-at", type=float, help="перевірка L4: на цій секунді детектор зависає ...")
+    ap.add_argument("--stall-s", type=float, default=3.0, help="... на стільки секунд")
     a = ap.parse_args()
+    if a.ladder and a.mode != "async":
+        ap.error("--ladder працює лише з --mode async")
 
     if a.pin:
         os.sched_setaffinity(0, physical_cores(a.pin))
@@ -55,17 +65,27 @@ def main():
         pub = live.MjpegServer(a.port)
         print(f"браузер: http://<адреса цього пристрою>:{a.port}/", flush=True)
     else:
-        pub = live.RtspPublisher(ow, oh, a.fps, a.rtsp, threads=a.encoder_threads)
+        def make_pub():
+            return live.RtspPublisher(ow, oh, a.fps, a.rtsp, threads=a.encoder_threads)
+        pub = make_pub()
         print(f"браузер (WebRTC через MediaMTX): http://<адреса цього пристрою>:8889/{a.rtsp.rsplit('/', 1)[-1]}",
               flush=True)
     names = dict(enumerate(visdrone.NAMES))
-    with ThermalLog() as tl:
-        run = live.run_async if a.mode == "async" else live.run
-        stats = run(src, backend, names, pub, a.seconds, classes=visdrone.MOT_CLASSES, scale=scale)
-    pub.close()
     tag = a.tag or f"{a.backend}_t{a.threads}_{a.out}_{a.mode}"
+    with ThermalLog() as tl:
+        if a.mode == "async":
+            lad = Ladder(a.l1_hot, a.l1_cool, a.l1_cool_s, a.l1_hz) if a.ladder else None
+            stats = live.run_async(src, backend, names, pub, a.seconds, classes=visdrone.MOT_CLASSES, scale=scale,
+                                   ladder=lad, sensor=lambda: tl.samples[-1] if tl.samples else {},
+                                   make_publisher=make_pub if a.out == "rtsp" else None,
+                                   tracks_log=ROOT / "runs" / f"tracks_{tag}.jsonl",
+                                   stall=(a.stall_at, a.stall_s) if a.stall_at is not None else None)
+        else:
+            stats = live.run(src, backend, names, pub, a.seconds, classes=visdrone.MOT_CLASSES, scale=scale)
+    pub = stats.pop("publisher", pub)
+    pub.close()
     res = {"tag": tag, "device": device_name(), "backend": a.backend, "model": Path(a.model).name,
-           "threads": a.threads, "mode": a.mode, "encoder_threads": a.encoder_threads, "source": Path(a.source).name, "source_fps": a.fps, "out": a.out,
+           "threads": a.threads, "mode": a.mode, "ladder": a.ladder, "encoder_threads": a.encoder_threads, "source": Path(a.source).name, "source_fps": a.fps, "out": a.out,
            "stream_size": [ow, oh], "versions": versions(), "stats": stats, "thermal": tl.summary()}
     out = ROOT / "results" / f"live_{tag}.json"
     out.write_text(json.dumps(res, indent=1, ensure_ascii=False) + "\n")

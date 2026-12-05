@@ -1,0 +1,50 @@
+{
+ "tag": "pi_rect384",
+ "backend": "ncnn",
+ "model": "yolo26n_visdrone_640x384_ncnn_model",
+ "conf": 0.001,
+ "max_det": 1000,
+ "map50_95": 0.1494,
+ "map50": 0.2677,
+ "recall_by_size_conf025": {
+  "tiny": {
+   "recall": 0.2846,
+   "found": 7715,
+   "n_gt": 27108
+  },
+  "small": {
+   "recall": 0.665,
+   "found": 5798,
+   "n_gt": 8719
+  },
+  "medium": {
+   "recall": 0.8405,
+   "found": 2435,
+   "n_gt": 2897
+  },
+  "large": {
+   "recall": 0.6857,
+   "found": 24,
+   "n_gt": 35
+  },
+  "lt32": {
+   "recall": 0.3772,
+   "found": 13513,
+   "n_gt": 35827
+  }
+ },
+ "wall_s": 39.1,
+ "vs_fp32": {
+  "d_map50_95": -0.0017,
+  "d_map50_95_ci": [
+   -0.0031,
+   -0.0004
+  ],
+  "d_recall_lt32": -0.0035,
+  "d_recall_lt32_ci": [
+   -0.0049,
+   -0.0021
+  ],
+  "n_boot": 200
+ }
+}

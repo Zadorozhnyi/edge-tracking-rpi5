@@ -14,14 +14,15 @@ import time
 import cv2
 import numpy as np
 
-from .pipeline import STAGES, Letterbox, decode, make_tracker
+from .pipeline import STAGES, Letterbox, decode, input_size, make_tracker
 
 _END = object()
 
 
 class Prefetch:
-    def __init__(self, paths, depth: int = 4):
+    def __init__(self, paths, depth: int = 4, size=640):
         self.q: queue.Queue = queue.Queue(maxsize=depth)
+        self.size = size
         self.t = threading.Thread(target=self._run, args=(list(paths),), daemon=True)
         self.t.start()
 
@@ -34,7 +35,7 @@ class Prefetch:
                 frame = cv2.imread(str(p))
                 t1 = clock()
                 if lb is None:
-                    lb = Letterbox(frame.shape[1], frame.shape[0])
+                    lb = Letterbox(frame.shape[1], frame.shape[0], self.size)
                 x = lb(frame)
                 t2 = clock()
                 self.q.put((frame.shape, lb, x, (t1 - t0) / 1e6, (t2 - t1) / 1e6, t0))
@@ -62,7 +63,7 @@ def run_sequence(paths, backend, conf: float = 0.1, iou: float = 0.7, classes=No
     clock = time.perf_counter_ns
     t_start = clock()
     t_prev = t_start
-    for i, (shape, lb, x, t_read, t_pre, t_in) in enumerate(Prefetch(paths, depth)):
+    for i, (shape, lb, x, t_read, t_pre, t_in) in enumerate(Prefetch(paths, depth, input_size(backend))):
         t0 = clock()
         y = backend(x)
         t1 = clock()

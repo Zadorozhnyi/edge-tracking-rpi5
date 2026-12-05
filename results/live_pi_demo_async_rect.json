@@ -1,0 +1,98 @@
+{
+ "tag": "pi_demo_async_rect",
+ "device": "Raspberry Pi 5 Model B Rev 1.0",
+ "backend": "ncnn",
+ "model": "yolo26n_visdrone_640x384_ncnn_model",
+ "threads": 3,
+ "mode": "async",
+ "ladder": true,
+ "encoder_threads": 1,
+ "source": "uav0000086_00000_v",
+ "source_fps": 30.0,
+ "out": "rtsp",
+ "stream_size": [
+  960,
+  540
+ ],
+ "versions": {
+  "python": "3.13.5",
+  "opencv": "5.1.0",
+  "numpy": "2.4.6",
+  "torch": "2.14.1+cpu",
+  "ultralytics": "8.4.189",
+  "onnxruntime": "1.32.0",
+  "openvino": "2026.4.1-22982-e213a147257-releases/2026/4",
+  "ncnn": "1.0.20261020"
+ },
+ "stats": {
+  "e2e": {
+   "p50": 5.7,
+   "p99": 13.93
+  },
+  "draw": {
+   "p50": 2.95,
+   "p99": 9.83
+  },
+  "publish": {
+   "p50": 2.07,
+   "p99": 7.0
+  },
+  "track_age_frames": {
+   "p50": 4.0,
+   "p99": 5.0
+  },
+  "detector_ms": {
+   "p50": 67.38,
+   "p99": 88.21
+  },
+  "shown": 3601,
+  "produced": 3602,
+  "seconds": 120.0,
+  "fps": 30.01,
+  "detector_hz": 14.59,
+  "dropped_pct": 0.0,
+  "ladder": {
+   "events": [
+    [
+     1.38,
+     "L4",
+     "on",
+     "вік треків 42 кадрів"
+    ],
+    [
+     1.44,
+     "L4",
+     "off",
+     "вік треків 2 кадрів"
+    ]
+   ],
+   "seconds_in": {
+    "L1": 0.0,
+    "L3": 0.0,
+    "L4": 0.1
+   },
+   "config": {
+    "l1_hot": 80.0,
+    "l1_cool": 70.0,
+    "l1_cool_s": 30.0,
+    "l1_hz": 4.0,
+    "l4_age": 30,
+    "l3_retry_s": 2.0
+   }
+  }
+ },
+ "thermal": {
+  "temp_start_c": 40.6,
+  "temp_max_c": 55.4,
+  "temp_end_c": 54.3,
+  "seconds": 121.4,
+  "samples": 117,
+  "arm_mhz_min": 2400,
+  "arm_mhz_max": 2400,
+  "throttled_hex": "0x0",
+  "throttled_now": [],
+  "throttled_since_boot": [],
+  "pmic_w_mean": 5.536,
+  "pmic_w_max": 8.548
+ }
+}

@@ -18,17 +18,21 @@ IMGSZ = 640
 
 
 class Letterbox:
-    """Кадр BGR -> вхід 1 x 3 x 640 x 640 float32 RGB [0, 1] з сірими полями (114) і назад для боксів."""
+    """Кадр BGR -> вхід 1 x 3 x H x W float32 RGB [0, 1] з сірими полями (114) і назад для боксів.
 
-    def __init__(self, w: int, h: int, size: int = IMGSZ):
-        self.size = size
-        self.s = min(size / w, size / h)
+    size - сторона квадратного входу або (W, H): для кадрів 16:9 вхід 640 x 384 має той самий масштаб, що й 640 x 640,
+    але без 44 % сірих полів.
+    """
+
+    def __init__(self, w: int, h: int, size=IMGSZ):
+        self.W, self.H = (size, size) if isinstance(size, int) else tuple(size)
+        self.s = min(self.W / w, self.H / h)
         self.nw, self.nh = round(w * self.s), round(h * self.s)
-        self.px, self.py = (size - self.nw) // 2, (size - self.nh) // 2
+        self.px, self.py = (self.W - self.nw) // 2, (self.H - self.nh) // 2
 
     def __call__(self, frame: np.ndarray) -> np.ndarray:
         im = cv2.resize(frame, (self.nw, self.nh), interpolation=cv2.INTER_LINEAR)
-        canvas = np.full((self.size, self.size, 3), 114, np.uint8)
+        canvas = np.full((self.H, self.W, 3), 114, np.uint8)
         canvas[self.py:self.py + self.nh, self.px:self.px + self.nw] = im
         x = canvas[:, :, ::-1].transpose(2, 0, 1)[None].astype(np.float32) / 255.0
         return np.ascontiguousarray(x)
@@ -84,6 +88,7 @@ class TorchBackend:
             prm.requires_grad_(False)
         self.torch = torch
         self.names = model.names
+        self.imgsz = (IMGSZ, IMGSZ)
 
     def __call__(self, x: np.ndarray) -> np.ndarray:
         with self.torch.inference_mode():
@@ -103,6 +108,8 @@ class OrtBackend:
             so.intra_op_num_threads, so.inter_op_num_threads = threads, 1
         self.sess = ort.InferenceSession(str(onnx_path), so, providers=["CPUExecutionProvider"])
         self.inp = self.sess.get_inputs()[0].name
+        shape = self.sess.get_inputs()[0].shape
+        self.imgsz = (shape[3], shape[2]) if all(isinstance(d, int) for d in shape[2:]) else (IMGSZ, IMGSZ)
 
     def __call__(self, x: np.ndarray) -> np.ndarray:
         return self.sess.run(None, {self.inp: x})[0]
@@ -120,6 +127,8 @@ class OvBackend:
             cfg["INFERENCE_PRECISION_HINT"] = precision
         self.compiled = ov.Core().compile_model(str(model_path), "CPU", cfg)
         self.req = self.compiled.create_infer_request()
+        shape = list(self.compiled.input(0).get_shape())
+        self.imgsz = (int(shape[3]), int(shape[2]))
 
     def __call__(self, x: np.ndarray) -> np.ndarray:
         return self.req.infer({0: x})[0]
@@ -140,6 +149,13 @@ class NcnnBackend:
         self.net.load_param(str(d / "model.ncnn.param"))
         self.net.load_model(str(d / "model.ncnn.bin"))
         self.inp, self.out = self.net.input_names()[0], self.net.output_names()[0]
+        self.imgsz = (IMGSZ, IMGSZ)
+        meta = d / "metadata.yaml"            # експорт Ultralytics пише туди imgsz: [h, w]
+        if meta.exists():
+            import yaml
+            hw = yaml.safe_load(meta.read_text()).get("imgsz")
+            if hw:
+                self.imgsz = (int(hw[1]), int(hw[0]))
 
     def __call__(self, x: np.ndarray) -> np.ndarray:
         ex = self.net.create_extractor()
@@ -148,8 +164,13 @@ class NcnnBackend:
         return np.array(y)[None]
 
 
-def export_ncnn(weights, out_dir: Path, imgsz: int = IMGSZ) -> Path:
-    """Ваги Ultralytics -> тека NCNN (pnnx), batch 1."""
+def input_size(backend) -> tuple[int, int]:
+    """(W, H) входу мережі цього рантайму."""
+    return getattr(backend, "imgsz", (IMGSZ, IMGSZ))
+
+
+def export_ncnn(weights, out_dir: Path, imgsz=IMGSZ) -> Path:
+    """Ваги Ultralytics -> тека NCNN (pnnx), batch 1. imgsz - сторона або [h, w], як у Ultralytics."""
     import shutil
     from ultralytics import YOLO
     out_dir = Path(out_dir)
@@ -166,7 +187,7 @@ def export_ncnn(weights, out_dir: Path, imgsz: int = IMGSZ) -> Path:
     return out_dir
 
 
-def export_onnx(weights, out: Path, imgsz: int = IMGSZ) -> Path:
+def export_onnx(weights, out: Path, imgsz=IMGSZ) -> Path:
     """Ваги Ultralytics -> ONNX з сирим виходом (NMS поза графом), batch 1, статичний вхід."""
     import shutil
     from ultralytics import YOLO
@@ -211,6 +232,7 @@ def make_tracker(frame_rate: int = 30):
     def update(det: np.ndarray, shape) -> np.ndarray:
         return tracker.update(Boxes(np.asarray(det, dtype=np.float32).reshape(-1, 6), shape[:2]))
 
+    update.tracker = tracker           # стан треків (фільтр Калмана) - для експериментів зі зсувом рамок
     return update
 
 
@@ -232,7 +254,7 @@ def run_sequence(paths, backend, conf: float = 0.1, iou: float = 0.7, classes=No
         frame = cv2.imread(str(p))
         t1 = clock()
         if lb is None:
-            lb = Letterbox(frame.shape[1], frame.shape[0])
+            lb = Letterbox(frame.shape[1], frame.shape[0], input_size(backend))
         x = lb(frame)
         t2 = clock()
         y = backend(x)

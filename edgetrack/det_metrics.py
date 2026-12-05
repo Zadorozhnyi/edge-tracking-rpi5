@@ -63,7 +63,7 @@ def predict_all(backend, gt, conf: float = 0.001, max_det: int = 1000) -> list[n
     preds = []
     for img, *_ in gt:
         frame = cv2.imread(str(img))
-        lb = pipeline.Letterbox(frame.shape[1], frame.shape[0])
+        lb = pipeline.Letterbox(frame.shape[1], frame.shape[0], pipeline.input_size(backend))
         det = pipeline.decode(backend(lb(frame)), conf=conf, max_det=max_det)
         det[:, :4] = lb.unmap(det[:, :4])
         preds.append(det)

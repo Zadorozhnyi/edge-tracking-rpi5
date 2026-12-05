@@ -72,7 +72,8 @@ def main():
         res |= {"mode": "idle", "seconds": a.idle, "thermal": tl.summary()}
     else:
         backend = pipeline.make_backend(a.backend, Path(a.model), a.threads)
-        backend(np.zeros((1, 3, pipeline.IMGSZ, pipeline.IMGSZ), np.float32))
+        iw, ih = pipeline.input_size(backend)
+        backend(np.zeros((1, 3, ih, iw), np.float32))
         seqs = visdrone.sequences()
         cols = {k: [] for k in ("t", "frame", "latency", "infer")}
         passes, i = 0, 0

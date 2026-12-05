@@ -86,13 +86,13 @@ def main():
     cores = [int(c) for c in a.cores.split(",")] if a.cores else physical_cores(a.threads)
     os.sched_setaffinity(0, cores)              # до створення сесій: їхні потоки успадковують прив'язку
     frame = cv2.imread(str(visdrone.frame_paths(visdrone.sequences()[0])[0]))
-    x = pipeline.Letterbox(frame.shape[1], frame.shape[0])(frame)
     steps = {}
     for v in a.variants:
         name, spec = v.split("=", 1)
         kind, path = spec.split(":", 1)
         be = pipeline.make_backend(kind, ROOT / path if not Path(path).is_absolute() else path, a.threads)
-        steps[name] = (lambda b: (lambda: b(x)))(be)
+        x = pipeline.Letterbox(frame.shape[1], frame.shape[0], pipeline.input_size(be))(frame)   # свій вхід у кожної моделі
+        steps[name] = (lambda b, x: (lambda: b(x)))(be, x)
     before = power_state()
     with ThermalLog() as tl:
         res = bench_rounds(steps, a.warmup, a.iters, a.rounds)

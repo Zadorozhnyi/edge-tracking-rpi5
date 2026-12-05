@@ -1,0 +1,176 @@
+{
+ "tag": "pi_ladder_l1",
+ "device": "Raspberry Pi 5 Model B Rev 1.0",
+ "backend": "ncnn",
+ "model": "yolo26n_visdrone_640x384_ncnn_model",
+ "threads": 3,
+ "mode": "async",
+ "ladder": true,
+ "encoder_threads": 1,
+ "source": "uav0000086_00000_v",
+ "source_fps": 30.0,
+ "out": "rtsp",
+ "stream_size": [
+  960,
+  540
+ ],
+ "versions": {
+  "python": "3.13.5",
+  "opencv": "5.1.0",
+  "numpy": "2.4.6",
+  "torch": "2.14.1+cpu",
+  "ultralytics": "8.4.189",
+  "onnxruntime": "1.32.0",
+  "openvino": "2026.4.1-22982-e213a147257-releases/2026/4",
+  "ncnn": "1.0.20261020"
+ },
+ "stats": {
+  "e2e": {
+   "p50": 3.73,
+   "p99": 12.66
+  },
+  "draw": {
+   "p50": 2.27,
+   "p99": 8.5
+  },
+  "publish": {
+   "p50": 1.15,
+   "p99": 6.04
+  },
+  "track_age_frames": {
+   "p50": 5.0,
+   "p99": 10.0
+  },
+  "detector_ms": {
+   "p50": 67.4,
+   "p99": 90.81
+  },
+  "shown": 9002,
+  "produced": 9002,
+  "seconds": 300.0,
+  "fps": 30.01,
+  "detector_hz": 7.4,
+  "dropped_pct": 0.0,
+  "ladder": {
+   "events": [
+    [
+     1.32,
+     "L4",
+     "on",
+     "вік треків 40 кадрів"
+    ],
+    [
+     1.4,
+     "L4",
+     "off",
+     "вік треків 3 кадрів"
+    ],
+    [
+     20.67,
+     "L1",
+     "on",
+     "50.5 °C, throttled 0x0"
+    ],
+    [
+     45.2,
+     "L1",
+     "off",
+     "43.9 °C протягом 10 с"
+    ],
+    [
+     53.33,
+     "L1",
+     "on",
+     "51.0 °C, throttled 0x0"
+    ],
+    [
+     88.0,
+     "L1",
+     "off",
+     "45.0 °C протягом 10 с"
+    ],
+    [
+     107.47,
+     "L1",
+     "on",
+     "50.5 °C, throttled 0x0"
+    ],
+    [
+     141.07,
+     "L1",
+     "off",
+     "44.4 °C протягом 10 с"
+    ],
+    [
+     153.33,
+     "L1",
+     "on",
+     "51.0 °C, throttled 0x0"
+    ],
+    [
+     187.97,
+     "L1",
+     "off",
+     "44.4 °C протягом 10 с"
+    ],
+    [
+     198.17,
+     "L1",
+     "on",
+     "51.0 °C, throttled 0x0"
+    ],
+    [
+     230.87,
+     "L1",
+     "off",
+     "45.5 °C протягом 10 с"
+    ],
+    [
+     245.1,
+     "L1",
+     "on",
+     "51.0 °C, throttled 0x0"
+    ],
+    [
+     285.93,
+     "L1",
+     "off",
+     "45.0 °C протягом 10 с"
+    ],
+    [
+     299.17,
+     "L1",
+     "on",
+     "50.5 °C, throttled 0x0"
+    ]
+   ],
+   "seconds_in": {
+    "L1": 203.1,
+    "L3": 0.0,
+    "L4": 0.1
+   },
+   "config": {
+    "l1_hot": 50.0,
+    "l1_cool": 46.0,
+    "l1_cool_s": 10.0,
+    "l1_hz": 4.0,
+    "l4_age": 30,
+    "l3_retry_s": 2.0
+   }
+  }
+ },
+ "thermal": {
+  "temp_start_c": 40.0,
+  "temp_max_c": 51.0,
+  "temp_end_c": 46.6,
+  "seconds": 301.4,
+  "samples": 290,
+  "arm_mhz_min": 1700,
+  "arm_mhz_max": 2400,
+  "throttled_hex": "0x0",
+  "throttled_now": [],
+  "throttled_since_boot": [],
+  "pmic_w_mean": 4.235,
+  "pmic_w_max": 8.831
+ }
+}

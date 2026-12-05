@@ -23,6 +23,8 @@ sys.path.insert(0, str(ROOT))
 from edgetrack import mot_eval, pipeline, stream, visdrone  # noqa: E402
 from edgetrack.env import device_name, physical_cores, versions  # noqa: E402
 from edgetrack.thermal import ThermalLog  # noqa: E402
+from edgetrack.tiles import TiledDetector  # noqa: E402
+from edgetrack import tiles as tiles_mod  # noqa: E402
 
 COCO_TO_MOT = (0, 2, 5, 7)   # person, car, bus, truck - лише щоб перевірити обв'язку на вагах COCO
 
@@ -41,6 +43,7 @@ def main():
     ap.add_argument("--prefetch", type=int, default=0,
                     help="читати й готувати кадри в окремому потоці, черга на N кадрів (0 - усе в одному потоці); "
                          "для заміру затримки - 1")
+    ap.add_argument("--tiles", action="store_true", help="детекція тайлами: сітка 2 x 2 з перекриттям 10 %% + увесь кадр")
     a = ap.parse_args()
 
     cores = physical_cores(a.pin) if a.pin else sorted(os.sched_getaffinity(0))
@@ -58,7 +61,8 @@ def main():
             model_path = pipeline.export_onnx(weights, ROOT / "weights" / f"{weights.stem}.onnx")
     backend = pipeline.make_backend(a.backend, model_path, a.threads)
 
-    probe = backend(np.zeros((1, 3, pipeline.IMGSZ, pipeline.IMGSZ), np.float32))
+    iw, ih = pipeline.input_size(backend)
+    probe = backend(np.zeros((1, 3, ih, iw), np.float32))
     nc = probe.shape[1] - 4
     assert probe.ndim == 3 and nc in (10, 80), f"очікую сирий вихід 1 x (4 + nc) x A, маю {probe.shape}"
     classes = visdrone.MOT_CLASSES if nc == 10 else COCO_TO_MOT
@@ -72,7 +76,13 @@ def main():
         paths = visdrone.frame_paths(s)[:a.max_frames]
         h, w = cv2.imread(str(paths[0])).shape[:2]
         sizes[s] = (w, h)
-        if a.prefetch:
+        if a.tiles:
+            tracks[s], tm = tiles_mod.run_sequence(paths, TiledDetector(backend), conf=a.conf, classes=classes,
+                                                   frame_rate=visdrone.FPS)
+            tm["frame"] = tm["read"] + tm["detect"] + tm["track"]
+            tm["latency"] = tm["frame"]
+            dur = float(tm["frame"].sum()) / 1000
+        elif a.prefetch:
             tracks[s], tm, dur = stream.run_sequence(paths, backend, conf=a.conf, classes=classes,
                                                      frame_rate=visdrone.FPS, depth=a.prefetch)
             tm["frame"] = tm["wait"] + tm["infer"] + tm["post"] + tm["track"]
@@ -93,7 +103,7 @@ def main():
     frame = np.concatenate(times["frame"])
     res = {
         "tag": tag, "weights": weights.name, "model": Path(model_path).name, "backend": a.backend,
-        "threads": a.threads, "prefetch": a.prefetch, "cores": cores if a.pin else "усі", "conf": a.conf, "classes_nc": nc, "seqs": seqs, "max_frames": a.max_frames,
+        "threads": a.threads, "prefetch": a.prefetch, "tiles": a.tiles, "cores": cores if a.pin else "усі", "conf": a.conf, "classes_nc": nc, "seqs": seqs, "max_frames": a.max_frames,
         "device": device_name(), "load1_at_start": round(load1, 2), "versions": versions(),
         "tracking": metrics, "latency_ms": stage,
         "fps_p50": round(1000 / float(np.percentile(frame, 50)), 2),

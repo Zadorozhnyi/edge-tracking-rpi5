@@ -32,6 +32,10 @@ ROWS = [
      ("bench_pi_cooler_t4", "ncnn")),
     ("Raspberry Pi 5", "NCNN FP16, 4 потоки, без черги", "pi_ncnn", "track_pi_e2e_ncnn_t4_pf0",
      ("bench_pi_cooler_t4", "ncnn")),
+    ("Raspberry Pi 5", "NCNN FP16, вхід 640 x 384, 4 потоки, без черги", "pi_rect384",
+     "track_pi_cooler_e2e_rect_ncnn_t4_pf0", ("bench_pi_cooler_rect_t4", "ncnn_rect")),
+    ("Raspberry Pi 5", "NCNN FP16, вхід 640 x 384, 3 + потік читання", "pi_rect384",
+     "track_pi_cooler_e2e_rect_ncnn_t3_pf1", ("bench_pi_cooler_rect_t4", "ncnn_rect")),
 ]
 
 START, END = "<!-- summary:start -->", "<!-- summary:end -->"
