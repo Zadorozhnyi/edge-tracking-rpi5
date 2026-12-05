@@ -1,0 +1,147 @@
+{
+ "method": "tools/glass_to_glass.html через http://localhost (сторінка з file:// MediaMTX не пускає по CORS): праворуч два власні плеєри WHEP тієї самої трансляції - браузерний буфер за замовчуванням і jitterBufferTarget = 0; знімки екрана робить скрипт раз на 3 с; статистика - getStats браузера за останню секунду. Остання цифра на відео розмита, точність близько +-10 мс.",
+ "setup": "камера CSI OV5647, live.py --source picam:960x540:180 --mode async --ladder, NCNN FP16 640 x 384, x264 1 потік, MediaMTX на Pi, Chrome на ноутбуці, екран 60 Гц, кулер на місці",
+ "readings": [
+  {
+   "screenshot": "shot_1.png",
+   "clock_s": 97.906,
+   "video_clock_s": 97.753,
+   "glass_to_glass_ms": 153,
+   "default_player": {
+    "jitter_buffer_ms": 42,
+    "receive_to_decoded_ms": 45,
+    "decode_ms": 2.9
+   },
+   "jitter_target_0": {
+    "jitter_buffer_ms": 45,
+    "receive_to_decoded_ms": 48,
+    "decode_ms": 2.5
+   }
+  },
+  {
+   "screenshot": "shot_2.png",
+   "clock_s": 2.336,
+   "video_clock_s": 2.158,
+   "glass_to_glass_ms": 178,
+   "default_player": {
+    "jitter_buffer_ms": 37,
+    "receive_to_decoded_ms": 39,
+    "decode_ms": 2.8
+   },
+   "jitter_target_0": {
+    "jitter_buffer_ms": 38,
+    "receive_to_decoded_ms": 41,
+    "decode_ms": 2.8
+   }
+  },
+  {
+   "screenshot": "shot_3.png",
+   "clock_s": 6.621,
+   "video_clock_s": 6.469,
+   "glass_to_glass_ms": 152,
+   "default_player": {
+    "jitter_buffer_ms": 37,
+    "receive_to_decoded_ms": 39,
+    "decode_ms": 3.2
+   },
+   "jitter_target_0": {
+    "jitter_buffer_ms": 37,
+    "receive_to_decoded_ms": 39,
+    "decode_ms": 3.1
+   }
+  },
+  {
+   "screenshot": "shot_4.png",
+   "clock_s": 11.066,
+   "video_clock_s": 10.911,
+   "glass_to_glass_ms": 155,
+   "default_player": {
+    "jitter_buffer_ms": 33,
+    "receive_to_decoded_ms": 36,
+    "decode_ms": 3.2
+   },
+   "jitter_target_0": {
+    "jitter_buffer_ms": 31,
+    "receive_to_decoded_ms": 34,
+    "decode_ms": 3.0
+   }
+  },
+  {
+   "screenshot": "shot_5.png",
+   "clock_s": 15.227,
+   "video_clock_s": 15.065,
+   "glass_to_glass_ms": 162,
+   "default_player": {
+    "jitter_buffer_ms": 43,
+    "receive_to_decoded_ms": 46,
+    "decode_ms": 3.1
+   },
+   "jitter_target_0": {
+    "jitter_buffer_ms": 43,
+    "receive_to_decoded_ms": 45,
+    "decode_ms": 3.1
+   }
+  },
+  {
+   "screenshot": "shot_6.png",
+   "clock_s": 19.519,
+   "video_clock_s": 19.347,
+   "glass_to_glass_ms": 172,
+   "default_player": {
+    "jitter_buffer_ms": 25,
+    "receive_to_decoded_ms": 28,
+    "decode_ms": 2.8
+   },
+   "jitter_target_0": {
+    "jitter_buffer_ms": 25,
+    "receive_to_decoded_ms": 28,
+    "decode_ms": 2.7
+   }
+  },
+  {
+   "screenshot": "shot_7.png",
+   "clock_s": 23.769,
+   "video_clock_s": 23.569,
+   "glass_to_glass_ms": 200,
+   "default_player": {
+    "jitter_buffer_ms": 63,
+    "receive_to_decoded_ms": 67,
+    "decode_ms": 3.1
+   },
+   "jitter_target_0": {
+    "jitter_buffer_ms": 64,
+    "receive_to_decoded_ms": 68,
+    "decode_ms": 3.0
+   }
+  },
+  {
+   "screenshot": "shot_8.png",
+   "clock_s": 28.158,
+   "video_clock_s": 27.96,
+   "glass_to_glass_ms": 198,
+   "default_player": {
+    "jitter_buffer_ms": 48,
+    "receive_to_decoded_ms": 51,
+    "decode_ms": 2.7
+   },
+   "jitter_target_0": {
+    "jitter_buffer_ms": 49,
+    "receive_to_decoded_ms": 52,
+    "decode_ms": 2.6
+   }
+  }
+ ],
+ "glass_to_glass_ms": {
+  "median": 167.0,
+  "mean": 171.2,
+  "min": 152,
+  "max": 200,
+  "n": 8
+ },
+ "jitter_target_0_effect": "обидва плеєри на кожному знімку показують той самий кадр, буфер однаковий: браузер і так тримає мінімальний буфер, jitterBufferTarget = 0 нічого не дає",
+ "browser_mean_ms": {
+  "jitter_buffer_ms": 41,
+  "receive_to_decoded_ms": 43.9,
+  "decode_ms": 3.0
+ }
+}

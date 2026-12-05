@@ -1,0 +1,161 @@
+{
+ "method": "як у glass_to_glass_whep.json (сторінка через http://localhost, знімки раз на 3 с), два режими камери по черзі в одному прогоні scripts/pi_g2g.sh, кулер на місці. Знімки a_6 (годинник обрізаний), a_7 (цифри не читаються однозначно), b_1 і b_2 (камера дивилась повз екран) не враховані.",
+ "a_960x540_30fps": {
+  "pi_run": "results/live_pi_g2g_a_960x540_30.json",
+  "camera_ms": {
+   "p50": 25.53,
+   "p99": 30.01,
+   "what": "від мітки SensorTimestamp (початок експозиції) до кадру в програмі"
+  },
+  "pi_capture_to_encoder_ms": {
+   "p50": 2.84,
+   "p99": 8.07
+  },
+  "video_fps": 30.03,
+  "detector_hz": 18.1,
+  "readings": [
+   {
+    "screenshot": "a_1.png",
+    "clock_s": 25.132,
+    "video_clock_s": 24.955,
+    "glass_to_glass_ms": 177,
+    "jitter_buffer_ms": 51,
+    "receive_to_decoded_ms": 54,
+    "decode_ms": 2.9
+   },
+   {
+    "screenshot": "a_2.png",
+    "clock_s": 29.506,
+    "video_clock_s": 29.356,
+    "glass_to_glass_ms": 150,
+    "jitter_buffer_ms": 40,
+    "receive_to_decoded_ms": 44,
+    "decode_ms": 2.9
+   },
+   {
+    "screenshot": "a_3.png",
+    "clock_s": 33.972,
+    "video_clock_s": 33.8,
+    "glass_to_glass_ms": 172,
+    "jitter_buffer_ms": 51,
+    "receive_to_decoded_ms": 55,
+    "decode_ms": 2.9
+   },
+   {
+    "screenshot": "a_4.png",
+    "clock_s": 38.453,
+    "video_clock_s": 38.303,
+    "glass_to_glass_ms": 150,
+    "jitter_buffer_ms": 54,
+    "receive_to_decoded_ms": 57,
+    "decode_ms": 3.2
+   },
+   {
+    "screenshot": "a_5.png",
+    "clock_s": 42.944,
+    "video_clock_s": 42.794,
+    "glass_to_glass_ms": 150,
+    "jitter_buffer_ms": 44,
+    "receive_to_decoded_ms": 48,
+    "decode_ms": 3.1
+   },
+   {
+    "screenshot": "a_8.png",
+    "clock_s": 55.988,
+    "video_clock_s": 55.828,
+    "glass_to_glass_ms": 160,
+    "jitter_buffer_ms": 37,
+    "receive_to_decoded_ms": 40,
+    "decode_ms": 2.9
+   }
+  ],
+  "glass_to_glass_ms": {
+   "median": 155.0,
+   "mean": 159.8,
+   "min": 150,
+   "max": 177,
+   "n": 6
+  },
+  "jitter_buffer_ms_mean": 46.2,
+  "decode_ms_mean": 2.98
+ },
+ "b_640x360_50fps": {
+  "pi_run": "results/live_pi_g2g_b_640x360_50.json",
+  "camera_ms": {
+   "p50": 18.01,
+   "p99": 22.48,
+   "what": "від мітки SensorTimestamp (початок експозиції) до кадру в програмі"
+  },
+  "pi_capture_to_encoder_ms": {
+   "p50": 1.7,
+   "p99": 5.85
+  },
+  "video_fps": 53.13,
+  "detector_hz": 17.92,
+  "readings": [
+   {
+    "screenshot": "b_3.png",
+    "clock_s": 40.861,
+    "video_clock_s": 40.704,
+    "glass_to_glass_ms": 157,
+    "jitter_buffer_ms": 47,
+    "receive_to_decoded_ms": 49,
+    "decode_ms": 1.9
+   },
+   {
+    "screenshot": "b_4.png",
+    "clock_s": 45.639,
+    "video_clock_s": 45.507,
+    "glass_to_glass_ms": 132,
+    "jitter_buffer_ms": 42,
+    "receive_to_decoded_ms": 44,
+    "decode_ms": 1.8
+   },
+   {
+    "screenshot": "b_5.png",
+    "clock_s": 50.466,
+    "video_clock_s": 50.365,
+    "glass_to_glass_ms": 101,
+    "jitter_buffer_ms": 38,
+    "receive_to_decoded_ms": 40,
+    "decode_ms": 1.5
+   },
+   {
+    "screenshot": "b_6.png",
+    "clock_s": 55.162,
+    "video_clock_s": 55.026,
+    "glass_to_glass_ms": 136,
+    "jitter_buffer_ms": 36,
+    "receive_to_decoded_ms": 38,
+    "decode_ms": 1.9
+   },
+   {
+    "screenshot": "b_7.png",
+    "clock_s": 59.779,
+    "video_clock_s": 59.631,
+    "glass_to_glass_ms": 148,
+    "jitter_buffer_ms": 34,
+    "receive_to_decoded_ms": 36,
+    "decode_ms": 1.8
+   },
+   {
+    "screenshot": "b_8.png",
+    "clock_s": 64.224,
+    "video_clock_s": 64.085,
+    "glass_to_glass_ms": 139,
+    "jitter_buffer_ms": 35,
+    "receive_to_decoded_ms": 36,
+    "decode_ms": 1.8
+   }
+  ],
+  "glass_to_glass_ms": {
+   "median": 137.5,
+   "mean": 135.5,
+   "min": 101,
+   "max": 157,
+   "n": 6
+  },
+  "jitter_buffer_ms_mean": 38.7,
+  "decode_ms_mean": 1.78
+ }
+}

@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<title>Затримка від скла до скла</title>
+<style>
+  body { margin: 0; background: #111; color: #fff; font-family: monospace; display: flex; height: 100vh; }
+  #clock { flex: 1; display: flex; align-items: center; justify-content: center; font-size: 11vw; font-weight: bold;
+           background: #000; }
+  #right { flex: 1; display: flex; flex-direction: column; }
+  .pane { flex: 1; position: relative; background: #222; }
+  .pane video { width: 100%; height: 100%; object-fit: contain; }
+  .pane div { position: absolute; left: 6px; top: 4px; font-size: 15px; background: rgba(0,0,0,.6); padding: 2px 6px; }
+</style>
+</head>
+<body>
+<!-- Камера Pi дивиться на ліву половину (годинник). Праворуч - та сама трансляція з Pi двома плеєрами WHEP: зверху
+     буфер браузера за замовчуванням, знизу jitterBufferTarget = 0. Знімок екрана фіксує годинник і обидва відео в одну
+     мить: затримка від скла до скла = лівий годинник - годинник на відео. У підписі - статистика браузера за останню
+     секунду (getStats): буфер, декодування, кадри.
+     Відкрити: glass_to_glass.html?pi=192.168.18.57 -->
+<div id="clock">00.000</div>
+<div id="right">
+  <div class="pane"><video id="v0" autoplay muted playsinline></video><div id="s0">буфер: за замовчуванням</div></div>
+  <div class="pane"><video id="v1" autoplay muted playsinline></video><div id="s1">буфер: 0 мс</div></div>
+</div>
+<script>
+  const pi = new URLSearchParams(location.search).get('pi') || '192.168.18.57';
+  const el = document.getElementById('clock');
+  (function tick() { el.textContent = ((Date.now() % 100000) / 1000).toFixed(3).padStart(6, '0'); requestAnimationFrame(tick); })();
+
+  async function play(video, label, jb) {
+    try { await connect(video, label, jb); } catch (e) { label.textContent = 'немає потоку, повтор...'; setTimeout(() => play(video, label, jb), 1500); }
+  }
+
+  async function connect(video, label, jb) {
+    const pc = new RTCPeerConnection();
+    pc.onconnectionstatechange = () => {          // трансляцію перезапустили - під'єднуюсь знову
+      if (['failed', 'closed', 'disconnected'].includes(pc.connectionState)) { pc.close(); setTimeout(() => play(video, label, jb), 1000); }
+    };
+    pc.addTransceiver('video', { direction: 'recvonly' });
+    pc.ontrack = (ev) => {
+      video.srcObject = new MediaStream([ev.track]);
+      if (jb !== null) {
+        if ('jitterBufferTarget' in ev.receiver) ev.receiver.jitterBufferTarget = jb;
+        else if ('playoutDelayHint' in ev.receiver) ev.receiver.playoutDelayHint = jb / 1000;
+      }
+    };
+    await pc.setLocalDescription(await pc.createOffer());
+    await new Promise((ok) => {                       // без trickle ICE: чекаю, поки зберуться кандидати
+      if (pc.iceGatheringState === 'complete') return ok();
+      pc.onicegatheringstatechange = () => pc.iceGatheringState === 'complete' && ok();
+      setTimeout(ok, 1500);
+    });
+    const r = await fetch(`http://${pi}:8889/edge/whep`, { method: 'POST', headers: { 'Content-Type': 'application/sdp' },
+                                                           body: pc.localDescription.sdp });
+    if (!r.ok) { pc.close(); throw new Error('whep ' + r.status); }
+    await pc.setRemoteDescription({ type: 'answer', sdp: await r.text() });
+    let prev = null;
+    const timer = setInterval(async () => {
+      if (pc.connectionState === 'closed') return clearInterval(timer);                         // середнє за останню секунду
+      let s = null;
+      (await pc.getStats()).forEach((x) => { if (x.type === 'inbound-rtp' && x.kind === 'video') s = x; });
+      if (!s) return;
+      if (prev) {
+        const n = s.jitterBufferEmittedCount - prev.jitterBufferEmittedCount, f = s.framesDecoded - prev.framesDecoded;
+        const jbMs = n ? 1000 * (s.jitterBufferDelay - prev.jitterBufferDelay) / n : 0;
+        const decMs = f ? 1000 * (s.totalDecodeTime - prev.totalDecodeTime) / f : 0;
+        const procMs = f && s.totalProcessingDelay !== undefined ? 1000 * (s.totalProcessingDelay - prev.totalProcessingDelay) / f : 0;
+        const h = video.videoHeight ? ` | ${video.videoWidth}x${video.videoHeight}` : '';
+        label.textContent = `${jb === null ? 'буфер за замовч.' : 'буфер ' + jb + ' мс'}${h} | у буфері ${jbMs.toFixed(0)} мс | ` +
+          `прийом->декод ${procMs.toFixed(0)} мс | декод ${decMs.toFixed(1)} мс | ${s.framesPerSecond || 0} к/с`;
+      }
+      prev = s;
+    }, 1000);
+  }
+  play(document.getElementById('v0'), document.getElementById('s0'), null);
+  play(document.getElementById('v1'), document.getElementById('s1'), 0);
+</script>
+</body>
+</html>

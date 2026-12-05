@@ -1,0 +1,66 @@
+{
+ "method": "tools/glass_to_glass.html: ліворуч годинник з мілісекундами, праворуч трансляція з Pi (WebRTC); камера Pi дивиться на годинник; знімок екрана фіксує обидва годинники в одну мить, затримка = лівий - на відео. Остання цифра на відео розмита (експозиція камери ловить два оновлення екрана 60 Гц), беру середину, точність близько +-10 мс. Вкладений годинник (камера бачить і праву половину) - незалежна перевірка другим витком.",
+ "setup": {
+  "camera": "OV5647 по CSI, режим 1296 x 972 з біннінгом, ISP -> 960 x 540 RGB888, 30 к/с, поворот 180 (ISP)",
+  "pi": "live.py --source picam:960x540:180 --mode async --ladder, NCNN FP16 640 x 384, x264 1 потік, RTSP -> MediaMTX на Pi -> WebRTC",
+  "viewer": "браузер на ноутбуці в тій самій локальній мережі, екран 60 Гц",
+  "pi_run": "results/live_pi_camera_live.json"
+ },
+ "readings": [
+  {
+   "screenshot": "2026-12-05_04-42.png",
+   "clock_s": 50.334,
+   "video_clock_s": 50.155,
+   "nested_clock_s": 49.976,
+   "glass_to_glass_ms": 179
+  },
+  {
+   "screenshot": "2026-12-05_04-43.png",
+   "clock_s": 82.419,
+   "video_clock_s": 82.205,
+   "nested_clock_s": null,
+   "glass_to_glass_ms": 214
+  },
+  {
+   "screenshot": "2026-12-05_04-43_1.png",
+   "clock_s": 3.782,
+   "video_clock_s": 3.582,
+   "nested_clock_s": 3.392,
+   "glass_to_glass_ms": 200
+  },
+  {
+   "screenshot": "2026-12-05_04-43_2.png",
+   "clock_s": 22.512,
+   "video_clock_s": 22.335,
+   "nested_clock_s": null,
+   "glass_to_glass_ms": 177
+  },
+  {
+   "screenshot": "2026-12-05_04-44.png",
+   "clock_s": 41.562,
+   "video_clock_s": 41.335,
+   "nested_clock_s": 41.131,
+   "glass_to_glass_ms": 227
+  },
+  {
+   "screenshot": "2026-12-05_04-44_1.png",
+   "clock_s": 56.771,
+   "video_clock_s": 56.6,
+   "nested_clock_s": 56.384,
+   "glass_to_glass_ms": 171
+  }
+ ],
+ "glass_to_glass_ms": {
+  "median": 189.5,
+  "mean": 194.7,
+  "min": 171,
+  "max": 227,
+  "n": 6
+ },
+ "second_loop_ms": [
+  179,
+  190,
+  204,
+  216
+ ]
+}

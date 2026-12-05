@@ -23,15 +23,49 @@ PALETTE = [(56, 56, 255), (151, 157, 255), (31, 112, 255), (29, 178, 255), (49, 
            (23, 204, 146), (134, 219, 61), (52, 147, 26), (187, 212, 0), (168, 153, 44), (255, 194, 0)]
 
 
+def open_picam(spec: str, fps: float):
+    """Камера CSI на Raspberry Pi 5 через picamera2 (libcamera). spec - "picam", "picam:960x540",
+    "picam:960x540:180" (камера закріплена догори дриґом - поворот робить ISP, без витрат CPU) або
+    "picam:640x360:180:640x480" (режим сенсора: 640 x 480 з біннінгом OV5647 дає до 58 к/с при тому самому полі зору).
+
+    Кадр одразу потрібного розміру й формату робить апаратний ISP (PiSP): ні JPEG, ні resize на CPU. Режим сенсора -
+    1296 x 972 з біннінгом (усе поле зору OV5647), ISP обрізає його до 16:9 і зменшує. picamera2 і libcamera ставляться
+    з apt у системний Python, тож додаю системні пакети в кінець шляху: пакети .venv лишаються першими.
+    """
+    import sys
+    try:
+        from picamera2 import Picamera2
+    except ImportError:
+        sys.path.append("/usr/lib/python3/dist-packages")
+        from picamera2 import Picamera2
+    from libcamera import Transform
+    parts = spec.split(":")
+    w, h = (int(v) for v in parts[1].split("x")) if len(parts) > 1 and parts[1] else (960, 540)
+    rot = Transform(hflip=1, vflip=1) if len(parts) > 2 and parts[2] == "180" else Transform()
+    mode = tuple(int(v) for v in parts[3].split("x")) if len(parts) > 3 else (1296, 972)
+    cam = Picamera2()
+    cfg = cam.create_video_configuration(main={"size": (w, h), "format": "RGB888"}, buffer_count=3,
+                                         sensor={"output_size": mode}, transform=rot,
+                                         controls={"FrameRate": fps})
+    cam.configure(cfg)
+    cam.start()
+    return cam
+
+
 class LatestSource:
     """Читає кадри у фоновому потоці й тримає лише останній (Latest(1)). Тека кадрів і відеофайл програються з
-    частотою fps, як жива камера, а кадри, які споживач (детектор у sync, показ у async) не встиг узяти, рахуються як викинуті."""
+    частотою fps, як жива камера, а кадри, які споживач (детектор у sync, показ у async) не встиг узяти, рахуються як викинуті.
+    Джерело: тека JPEG, відеофайл, номер камери OpenCV (USB) або "picam" - камера CSI на Raspberry Pi."""
 
     def __init__(self, source: str, fps: float = 30.0, loop: bool = True):
         self.fps, self.loop = fps, loop
-        self.camera = source.isdigit()       # камера сама задає темп, файли програю з частотою fps
+        self.picam = open_picam(source, fps) if source.startswith("picam") else None
+        self.camera_ms = []        # камера CSI: від мітки сенсора до кадру в програмі, мс
+        self.camera = source.isdigit() or self.picam is not None    # камера сама задає темп, файли - з частотою fps
         p = Path(source)
-        if p.is_dir():
+        if self.picam is not None:
+            self.files, self.cap = None, None
+        elif p.is_dir():
             self.files = sorted(p.glob("*.jpg"))
             self.cap = None
         else:
@@ -46,6 +80,16 @@ class LatestSource:
         self._t.start()
 
     def _read(self, i: int):
+        if self.picam is not None:
+            req = self.picam.capture_request()
+            try:
+                fr = req.make_array("main")              # RGB888 у picamera2 - порядок байтів B, G, R, як в OpenCV
+                ts = req.get_metadata().get("SensorTimestamp")
+            finally:
+                req.release()
+            if ts:      # мітка сенсора (початок експозиції першого рядка, CLOCK_BOOTTIME = монотонний без сну)
+                self.camera_ms.append((time.clock_gettime_ns(time.CLOCK_BOOTTIME) - ts) / 1e6)
+            return fr
         if self.files is not None:
             if i >= len(self.files):
                 if not self.loop:
@@ -390,6 +434,10 @@ def run_async(source: LatestSource, backend, names: dict, publisher, seconds: fl
     out.update(shown=shown, produced=source.produced - p0, seconds=round(wall, 1), fps=round(shown / wall, 2),
                detector_hz=round(worker.updates / wall, 2),
                dropped_pct=round(100 * (1 - shown / max(source.produced - p0, 1)), 1))
+    if getattr(source, "camera_ms", None):
+        cm = source.camera_ms[len(source.camera_ms) // 10:]     # без перших секунд, поки камера стартує
+        out["camera_ms"] = {"p50": round(float(np.percentile(cm, 50)), 2), "p99": round(float(np.percentile(cm, 99)), 2),
+                            "what": "від мітки SensorTimestamp (початок експозиції) до кадру в програмі"}
     if ladder:
         out["ladder"] = ladder.summary()
     out["publisher"] = publisher        # останній відправник (після L3 - новий), його закриває викликач
