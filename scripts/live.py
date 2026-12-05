@@ -87,6 +87,10 @@ def main():
     res = {"tag": tag, "device": device_name(), "backend": a.backend, "model": Path(a.model).name,
            "threads": a.threads, "mode": a.mode, "ladder": a.ladder, "encoder_threads": a.encoder_threads, "source": Path(a.source).name, "source_fps": a.fps, "out": a.out,
            "stream_size": [ow, oh], "versions": versions(), "stats": stats, "thermal": tl.summary()}
+    if a.ladder:            # посекундний слід датчиків: секунда, °C, МГц, прапорці троттлінгу, Вт
+        t0 = tl.samples[0]["t"] if tl.samples else 0
+        res["thermal_trace"] = [[round(x["t"] - t0, 1), x.get("temp_c"), x.get("arm_mhz"), hex(x.get("throttled", 0)),
+                                 x.get("pmic_w")] for x in tl.samples]
     out = ROOT / "results" / f"live_{tag}.json"
     out.write_text(json.dumps(res, indent=1, ensure_ascii=False) + "\n")
     s = stats

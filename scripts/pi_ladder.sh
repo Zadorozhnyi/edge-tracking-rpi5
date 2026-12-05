@@ -9,6 +9,14 @@ S=data/visdrone/VisDrone2019-VID-val/sequences/uav0000086_00000_v
 start_mtx() { third_party/mediamtx_arm64/mediamtx configs/mediamtx.yml > runs/mediamtx.log 2>&1 & echo $! > runs/mediamtx.pid; sleep 3; }
 stop_mtx() { kill "$(cat runs/mediamtx.pid)"; }
 start_mtx
+if [ "$1" = "l1_nocooler" ]; then
+  echo "== L1 без кулера: старт $(vcgencmd measure_temp), пороги 80 / 70 °C, 30 с"
+  .venv/bin/python scripts/live.py --backend ncnn --model $W --threads 3 --mode async --source $S --out rtsp \
+      --seconds 600 --ladder --tag pi_ladder_l1_nocooler
+  stop_mtx
+  echo DONE
+  exit 0
+fi
 if [ "$1" != "l1" ]; then
 .venv/bin/python scripts/live.py --backend ncnn --model $W --threads 3 --mode async --source $S --out rtsp \
     --seconds 70 --ladder --stall-at 20 --stall-s 3 --tag pi_ladder_l3_l4 &
@@ -25,3 +33,5 @@ echo "== L1: старт $(vcgencmd measure_temp), поріг 50 °C, назад 
     --seconds 300 --ladder --l1-hot 50 --l1-cool 46 --l1-cool-s 10 --tag pi_ladder_l1
 stop_mtx
 echo DONE
+exit 0
+# L1 без кулера, справжні пороги 80 / 70 °C: scripts/pi_ladder.sh l1_nocooler (кулер вимкнено перед запуском)
