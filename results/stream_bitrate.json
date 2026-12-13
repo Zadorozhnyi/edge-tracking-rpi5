@@ -1,0 +1,12 @@
+{
+ "source": "edge_tracking_submission/demo_pi.mp4 (60 с RTSP із Pi, 960 x 540, NCNN 640 x 384, ffmpeg -b:v 2M -maxrate 2M -bufsize 2M)",
+ "method": "ffprobe: розміри пакетів відео, сума за кожну секунду",
+ "seconds": 60,
+ "mean_mbps": 2.4,
+ "p95_mbps": 2.475,
+ "max_mbps": 2.589,
+ "idr_bytes_mean": 42578,
+ "idr_bytes_max": 46731,
+ "idr_count": 61,
+ "frames": 1806
+}
