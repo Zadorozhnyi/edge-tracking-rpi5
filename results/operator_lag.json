@@ -1,0 +1,52 @@
+{
+ "method": "від скла до скла (results/glass_to_glass_modes.json, режим a_960x540_30fps, 6 знімків, браузер у локальній мережі) + вік рамки на кадрі з прогону на Pi; хвіст - оцінка зверху (p99 стадій Pi, найгірший знімок для решти ланцюга)",
+ "budget_ms": 200,
+ "rows": [
+  {
+   "case": "камера CSI (той самий прогін, що й від скла до скла)",
+   "pi_run": "results/live_pi_g2g_a_960x540_30.json",
+   "detector_ms_p50": 54.24,
+   "detector_hz": 18.1,
+   "glass_to_glass_median_ms": 155.0,
+   "box_age_frames": {
+    "p50": 3.0,
+    "p99": 4.0
+   },
+   "box_age_ms": {
+    "p50": 100.0,
+    "p99": 133.3
+   },
+   "rest_of_chain_ms": {
+    "p50": 77.4,
+    "tail": 99.4
+   },
+   "operator_lag_ms": {
+    "p50": 255.0,
+    "tail": 328.1
+   }
+  },
+  {
+   "case": "відео з диска (вік рамки з демо, шлях відео - з заміру камерою)",
+   "pi_run": "results/live_pi_demo_async_rect.json",
+   "detector_ms_p50": 67.38,
+   "detector_hz": 14.59,
+   "glass_to_glass_median_ms": 155.0,
+   "box_age_frames": {
+    "p50": 4.0,
+    "p99": 5.0
+   },
+   "box_age_ms": {
+    "p50": 133.3,
+    "p99": 166.7
+   },
+   "rest_of_chain_ms": {
+    "p50": 77.4,
+    "tail": 99.4
+   },
+   "operator_lag_ms": {
+    "p50": 288.3,
+    "tail": 361.4
+   }
+  }
+ ]
+}

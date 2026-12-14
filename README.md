@@ -602,6 +602,7 @@ scripts/det_pipeline.py   mAP пайплайна і різниця до опор
 scripts/det_heads.py      single-label, multi-label і NMS-free на тому самому виході мережі -> results/det_heads.json
 scripts/compare_det.py    різниця точності двох прогонів з CI (детекції з Pi, бутстреп на ноутбуці)
 scripts/seq_compare.py    різниця HOTA / IDF1 / MOTA по 7 послідовностях і тест знаків -> results/seq_compare.json
+scripts/operator_lag.py   відставання рамки в браузері оператора: від скла до скла + вік рамки -> results/operator_lag.json
 scripts/parity.py         збіг детекцій кожного рантайму з PyTorch (IoU >= 0.9) і прапорці експорту
 scripts/quantize.py       INT8: ONNX Runtime (QDQ, активації u8) і OpenVINO (NNCF), калібрування на MDMT
 scripts/quantize_ncnn.py  INT8 для NCNN (ncnn2table + ncnn2int8), ті самі кадри MDMT
@@ -710,3 +711,5 @@ unzip edge_tracking_weights_v1.0.zip -d weights && unzip edge_tracking_weights_v
 | живе демо | на Pi `scripts/live.py ... --mode async --out rtsp --seconds 120 --tag pi_demo_async` | `live_pi_demo_async.json` |
 | підсумкова таблиця | `scripts/summary.py` | `summary.md` і блок у README |
 | розкид метрик трекінгу по відео | `scripts/seq_compare.py` | `seq_compare.json` |
+| відставання рамки в оператора | `scripts/operator_lag.py` | `operator_lag.json` |
+| бюджет затримки, ρ, вартість вузла (ADR-003) | прогін мого ДЗ 18 на Pi | `system_design_report.json` |
